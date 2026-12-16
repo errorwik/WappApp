@@ -10,6 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.wapp.data.local.dao.AppSettingsDao
 import com.example.wapp.data.local.dao.BusinessDao
 import com.example.wapp.data.local.dao.ContactDao
+import com.example.wapp.data.local.dao.LimitDao
 import com.example.wapp.data.local.dao.MembershipDao
 import com.example.wapp.data.local.dao.TransactionDao
 import com.example.wapp.data.local.dao.TransactionResponseDao
@@ -51,6 +52,7 @@ abstract class WappDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun transactionResponseDao(): TransactionResponseDao
     abstract fun contactDao(): ContactDao
+    abstract fun limitDao(): LimitDao
     abstract fun appSettingsDao(): AppSettingsDao
     abstract fun userDao(): UserDao
     abstract fun businessDao(): BusinessDao

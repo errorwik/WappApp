@@ -5,11 +5,14 @@ import com.example.wapp.CustomUssd
 import com.example.wapp.InputValidator
 import com.example.wapp.TransactionRecord
 import com.example.wapp.data.local.dao.ContactDao
+import com.example.wapp.data.local.dao.LimitDao
 import com.example.wapp.data.local.dao.TransactionDao
 import com.example.wapp.data.local.dao.WorkflowDao
 import com.example.wapp.data.local.entity.ContactEntity
 import com.example.wapp.data.local.entity.TransactionEntity
+import com.example.wapp.data.local.entity.TransactionLimitEntity
 import com.example.wapp.data.local.entity.WorkflowEntity
+import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.data.repository.WorkflowRepository
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -17,8 +20,8 @@ import java.util.UUID
 
 /**
  * Performs a one-time idempotent migration of legacy SharedPreferences data
- * ("customs" workflows, "transactions" history, and "phones" numbers) into Room without
- * losing any entry, and seeds the default editable *171# workflows.
+ * ("customs" workflows, "transactions" history, "phones" numbers, and "settings" limits) into
+ * Room without losing any entry, and seeds the default editable *171# workflows.
  */
 class LegacyDataMigrator(
     private val context: Context,
@@ -26,13 +29,15 @@ class LegacyDataMigrator(
     private val transactionDao: TransactionDao,
     private val gson: Gson = Gson(),
     private val migrationPrefsName: String = MIGRATION_PREFS,
-    private val contactDao: ContactDao? = null
+    private val contactDao: ContactDao? = null,
+    private val limitDao: LimitDao? = null
 ) {
     companion object {
         private const val MIGRATION_PREFS = "wapp_migration_state"
         private const val KEY_WORKFLOWS_MIGRATED = "workflows_migrated_v1"
         private const val KEY_TRANSACTIONS_MIGRATED = "transactions_migrated_v1"
         private const val KEY_CONTACTS_MIGRATED = "contacts_migrated_v1"
+        private const val KEY_LIMITS_MIGRATED = "limits_migrated_v1"
     }
 
     suspend fun migrateIfNeeded() {
@@ -54,6 +59,11 @@ class LegacyDataMigrator(
         if (contactDao != null && !migrationPrefs.getBoolean(KEY_CONTACTS_MIGRATED, false)) {
             migrateLegacyPhones(contactDao)
             migrationPrefs.edit().putBoolean(KEY_CONTACTS_MIGRATED, true).apply()
+        }
+
+        if (limitDao != null && !migrationPrefs.getBoolean(KEY_LIMITS_MIGRATED, false)) {
+            migrateLegacyLimits(limitDao)
+            migrationPrefs.edit().putBoolean(KEY_LIMITS_MIGRATED, true).apply()
         }
     }
 
@@ -146,6 +156,37 @@ class LegacyDataMigrator(
                     )
                 )
             }
+        }
+    }
+
+    private suspend fun migrateLegacyLimits(dao: LimitDao) {
+        val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val mapping = listOf(
+            "Cash In" to "limit_cash_in",
+            "Cash Out" to "limit_cash_out",
+            "Airtime" to "limit_airtime",
+            "Pay Merchant" to "limit_pay_merchant",
+            "Custom" to "limit_custom"
+        )
+        val now = System.currentTimeMillis()
+        val toInsert = mapping.mapNotNull { (txType, key) ->
+            val legacyCedis = prefs.getInt(key, 0)
+            if (legacyCedis <= 0) {
+                null
+            } else {
+                TransactionLimitEntity(
+                    id = LimitRepository.deterministicId("local", txType),
+                    businessId = "local",
+                    transactionType = txType,
+                    perTransactionMaxPesewas = legacyCedis.toLong() * 100L,
+                    enforcementMode = LimitRepository.EnforcementMode.WARN.name,
+                    updatedAt = now,
+                    syncState = SyncState.LOCAL_ONLY
+                )
+            }
+        }
+        if (toInsert.isNotEmpty()) {
+            dao.insertIfAbsent(toInsert)
         }
     }
 }

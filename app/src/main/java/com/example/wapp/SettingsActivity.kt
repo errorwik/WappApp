@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.MotionEvent
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -12,7 +11,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.wapp.data.local.entity.AppSettingsEntity
+import com.example.wapp.data.repository.LimitRepository.EnforcementMode
 import com.example.wapp.databinding.ActivitySettingsBinding
+import com.example.wapp.security.DisplaySecurityHelper
 import kotlinx.coroutines.launch
 
 class SettingsActivity : AppCompatActivity() {
@@ -22,10 +23,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
+        DisplaySecurityHelper.applySensitiveWindowFlagIfPhysicalDevice(window)
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -43,9 +41,17 @@ class SettingsActivity : AppCompatActivity() {
         refreshSimLabels()
         loadSettings()
         binding.saveButton.setOnClickListener { saveSettings() }
+        binding.advancedLimitsButton.setOnClickListener {
+            startActivity(Intent(this, LimitsActivity::class.java))
+        }
         binding.appLockSettingsButton.setOnClickListener {
             startActivity(Intent(this, LockSettingsActivity::class.java))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadSettings()
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
@@ -57,6 +63,10 @@ class SettingsActivity : AppCompatActivity() {
         val sims = SimSlotHelper.getAvailableSims(this)
         sims.getOrNull(0)?.let { binding.defaultSim0.text = it.radioLabel }
         sims.getOrNull(1)?.let { binding.defaultSim1.text = it.radioLabel }
+    }
+
+    private fun activeBusinessId(): String {
+        return app.container.sessionPrefs.getCachedSession()?.businessId ?: "local"
     }
 
     private fun loadSettings() {
@@ -73,6 +83,11 @@ class SettingsActivity : AppCompatActivity() {
             else -> binding.alertVibration.isChecked = true
         }
 
+        binding.notifyTxResultSwitch.isChecked =
+            prefs.getBoolean(WappNotificationHelper.KEY_NOTIFY_TX_RESULT, true)
+        binding.notifyLimitBreachSwitch.isChecked =
+            prefs.getBoolean(WappNotificationHelper.KEY_NOTIFY_LIMIT_BREACH, true)
+
         val fallbackSim = prefs.getInt("default_sim_slot", 0)
         if (fallbackSim == 1) {
             binding.defaultSim1.isChecked = true
@@ -81,6 +96,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         lifecycleScope.launch {
+            app.ensureInitialized()
             val roomSettings = app.container.database.appSettingsDao().getLocalSettings()
             if (roomSettings != null) {
                 if (roomSettings.defaultSimSlot == 1) {
@@ -88,6 +104,23 @@ class SettingsActivity : AppCompatActivity() {
                 } else {
                     binding.defaultSim0.isChecked = true
                 }
+            }
+            val limits = app.container.limitRepository.getAllLimitsWithDefaults(activeBusinessId())
+                .associateBy { it.transactionType }
+            limits["Cash In"]?.let {
+                binding.cashInLimit.editText?.setText((it.perTransactionMaxPesewas / 100L).toString())
+            }
+            limits["Cash Out"]?.let {
+                binding.cashOutLimit.editText?.setText((it.perTransactionMaxPesewas / 100L).toString())
+            }
+            limits["Airtime"]?.let {
+                binding.airtimeLimit.editText?.setText((it.perTransactionMaxPesewas / 100L).toString())
+            }
+            limits["Pay Merchant"]?.let {
+                binding.payMerchantLimit.editText?.setText((it.perTransactionMaxPesewas / 100L).toString())
+            }
+            limits["Custom"]?.let {
+                binding.customLimit.editText?.setText((it.perTransactionMaxPesewas / 100L).toString())
             }
         }
     }
@@ -101,28 +134,59 @@ class SettingsActivity : AppCompatActivity() {
         }
         val defaultSimSlot = if (binding.defaultSim1.isChecked) 1 else 0
 
+        val cashInCedis = binding.cashInLimit.editText?.text?.toString()?.toIntOrNull() ?: 0
+        val cashOutCedis = binding.cashOutLimit.editText?.text?.toString()?.toIntOrNull() ?: 0
+        val airtimeCedis = binding.airtimeLimit.editText?.text?.toString()?.toIntOrNull() ?: 0
+        val payMerchantCedis = binding.payMerchantLimit.editText?.text?.toString()?.toIntOrNull() ?: 0
+        val customCedis = binding.customLimit.editText?.text?.toString()?.toIntOrNull() ?: 0
+
         prefs.edit()
-            .putInt("limit_cash_in", binding.cashInLimit.editText?.text?.toString()?.toIntOrNull() ?: 0)
-            .putInt("limit_cash_out", binding.cashOutLimit.editText?.text?.toString()?.toIntOrNull() ?: 0)
-            .putInt("limit_airtime", binding.airtimeLimit.editText?.text?.toString()?.toIntOrNull() ?: 0)
-            .putInt("limit_pay_merchant", binding.payMerchantLimit.editText?.text?.toString()?.toIntOrNull() ?: 0)
-            .putInt("limit_custom", binding.customLimit.editText?.text?.toString()?.toIntOrNull() ?: 0)
+            .putInt("limit_cash_in", cashInCedis)
+            .putInt("limit_cash_out", cashOutCedis)
+            .putInt("limit_airtime", airtimeCedis)
+            .putInt("limit_pay_merchant", payMerchantCedis)
+            .putInt("limit_custom", customCedis)
             .putString("alert_mode", alertMode)
             .putInt("default_sim_slot", defaultSimSlot)
+            .putBoolean(WappNotificationHelper.KEY_NOTIFY_TX_RESULT, binding.notifyTxResultSwitch.isChecked)
+            .putBoolean(WappNotificationHelper.KEY_NOTIFY_LIMIT_BREACH, binding.notifyLimitBreachSwitch.isChecked)
             .apply()
 
         lifecycleScope.launch {
+            app.ensureInitialized()
+            val businessId = activeBusinessId()
             val dao = app.container.database.appSettingsDao()
             val existing = dao.getLocalSettings()
-            val session = app.container.sessionPrefs.getCachedSession()
             val updated = (existing ?: AppSettingsEntity()).copy(
                 id = "local",
-                businessId = session?.businessId ?: existing?.businessId ?: "local",
+                businessId = businessId,
                 alertMode = alertMode,
                 defaultSimSlot = defaultSimSlot,
                 updatedAt = System.currentTimeMillis()
             )
             dao.upsertSettings(updated)
+
+            // Sync quick per-transaction limits into Room while preserving daily/weekly/monthly/mode
+            val limitPairs = listOf(
+                "Cash In" to cashInCedis,
+                "Cash Out" to cashOutCedis,
+                "Airtime" to airtimeCedis,
+                "Pay Merchant" to payMerchantCedis,
+                "Custom" to customCedis
+            )
+            for ((txType, cedis) in limitPairs) {
+                val existingRule = app.container.limitRepository.getLimitForType(businessId, txType)
+                app.container.limitRepository.saveLimit(
+                    businessId = businessId,
+                    transactionType = txType,
+                    perTransactionMaxPesewas = cedis.coerceAtLeast(0).toLong() * 100L,
+                    dailyMaxPesewas = existingRule.dailyMaxPesewas,
+                    weeklyMaxPesewas = existingRule.weeklyMaxPesewas,
+                    monthlyMaxPesewas = existingRule.monthlyMaxPesewas,
+                    enforcementMode = EnforcementMode.fromString(existingRule.enforcementMode)
+                )
+            }
+
             Toast.makeText(this@SettingsActivity, getString(R.string.settings_saved), Toast.LENGTH_SHORT).show()
             finish()
         }

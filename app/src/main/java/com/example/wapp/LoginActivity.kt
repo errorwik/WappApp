@@ -21,10 +21,7 @@ class LoginActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
+        com.example.wapp.security.DisplaySecurityHelper.applySensitiveWindowFlagIfPhysicalDevice(window)
         super.onCreate(savedInstanceState)
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -53,7 +50,11 @@ class LoginActivity : AppCompatActivity() {
         setLoading(true, getString(R.string.login_checking_session))
         lifecycleScope.launch {
             app.ensureInitialized()
-            val user = app.container.authRepository.attemptAutoSignIn(this@LoginActivity)
+            val user = try {
+                app.container.authRepository.attemptAutoSignIn(this@LoginActivity)
+            } catch (_: Throwable) {
+                null
+            }
             if (user != null) {
                 routeAuthenticatedUser()
             } else {

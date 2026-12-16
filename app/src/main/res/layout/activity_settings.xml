@@ -223,6 +223,39 @@
                     app:buttonTint="@color/wapp_amber" />
             </RadioGroup>
 
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="@dimen/wapp_spacing_md"
+                android:background="@color/wapp_divider" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/notifications_heading"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/notifyTxResultSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:minHeight="@dimen/wapp_min_touch_target"
+                android:checked="true"
+                android:text="@string/switch_notify_tx_result"
+                android:textColor="@color/wapp_text_primary" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/notifyLimitBreachSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="@dimen/wapp_min_touch_target"
+                android:checked="true"
+                android:text="@string/switch_notify_limit_breach"
+                android:textColor="@color/wapp_text_primary" />
+
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/saveButton"
                 style="@style/Widget.Wapp.Button.Primary"
@@ -230,6 +263,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_md"
                 android:text="@string/btn_save_settings" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/advancedLimitsButton"
+                style="@style/Widget.Wapp.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:text="@string/btn_advanced_limits" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/appLockSettingsButton"

@@ -2,7 +2,6 @@ package com.example.wapp.data.repository
 
 import com.example.wapp.CustomUssd
 import com.example.wapp.Step
-import com.example.wapp.StepType
 import com.example.wapp.UssdStepsParser
 import com.example.wapp.data.local.SyncState
 import com.example.wapp.data.local.dao.WorkflowDao
@@ -28,6 +27,16 @@ class WorkflowRepository(
         return workflowDao.getCustomWorkflowsOnce().map { it.toCustomUssd() }
     }
 
+    suspend fun getDefaultWorkflowsOnce(): List<WorkflowEntity> {
+        val all = workflowDao.getDefaultWorkflowByType("Cash In")
+        return listOfNotNull(
+            all,
+            workflowDao.getDefaultWorkflowByType("Cash Out"),
+            workflowDao.getDefaultWorkflowByType("Airtime"),
+            workflowDao.getDefaultWorkflowByType("Pay Merchant")
+        )
+    }
+
     suspend fun saveCustomWorkflow(
         id: String? = null,
         name: String,
@@ -40,7 +49,7 @@ class WorkflowRepository(
         val existing = id?.let { workflowDao.getWorkflowById(it) }
         val entity = if (existing != null) {
             existing.copy(
-                name = name.trim(),
+                name = if (existing.isSystemDefault) existing.name else name.trim(),
                 ussdCode = ussdCode.trim(),
                 stepsString = stepsString.trim(),
                 simSlot = sim.coerceIn(0, 1),
@@ -69,7 +78,24 @@ class WorkflowRepository(
         return entity
     }
 
+    suspend fun resetSystemDefaultWorkflow(id: String): WorkflowEntity? {
+        val factory = defaultSystemWorkflows().firstOrNull { it.id == id } ?: return null
+        val existing = workflowDao.getWorkflowById(id)
+        val now = System.currentTimeMillis()
+        val restored = factory.copy(
+            businessId = existing?.businessId ?: "local",
+            version = (existing?.version ?: 1L) + 1L,
+            syncState = SyncState.WAITING,
+            createdAt = existing?.createdAt ?: now,
+            updatedAt = now
+        )
+        workflowDao.upsertWorkflow(restored)
+        return restored
+    }
+
     suspend fun deleteCustomWorkflow(id: String) {
+        val existing = workflowDao.getWorkflowById(id)
+        if (existing?.isSystemDefault == true) return
         workflowDao.deleteWorkflowById(id)
     }
 

@@ -11,6 +11,7 @@ import com.example.wapp.data.local.entity.BusinessEntity
 import com.example.wapp.data.local.entity.ContactEntity
 import com.example.wapp.data.local.entity.MembershipEntity
 import com.example.wapp.data.local.entity.TransactionEntity
+import com.example.wapp.data.local.entity.TransactionLimitEntity
 import com.example.wapp.data.local.entity.TransactionResponseEntity
 import com.example.wapp.data.local.entity.UserEntity
 import com.example.wapp.data.local.entity.WorkflowEntity
@@ -75,6 +76,21 @@ interface TransactionDao {
         amountPesewas: Long,
         sinceMillis: Long
     ): Int
+
+    @Query(
+        """
+        SELECT COALESCE(SUM(amountPesewas), 0) FROM transactions
+        WHERE businessId = :businessId
+          AND type = :type
+          AND timestampMillis >= :sinceMillis
+          AND status NOT IN ('FAILED', 'CANCELLED')
+        """
+    )
+    suspend fun sumAmountForTypeSince(
+        businessId: String,
+        type: String,
+        sinceMillis: Long
+    ): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionEntity)
@@ -206,6 +222,27 @@ interface ContactDao {
     suspend fun insertIfAbsent(contacts: List<ContactEntity>)
 
     @Query("DELETE FROM contacts WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
+@Dao
+interface LimitDao {
+    @Query("SELECT * FROM transaction_limits WHERE businessId = :businessId ORDER BY transactionType ASC")
+    fun observeLimits(businessId: String): Flow<List<TransactionLimitEntity>>
+
+    @Query("SELECT * FROM transaction_limits WHERE businessId = :businessId ORDER BY transactionType ASC")
+    suspend fun getLimitsOnce(businessId: String): List<TransactionLimitEntity>
+
+    @Query("SELECT * FROM transaction_limits WHERE businessId = :businessId AND transactionType = :transactionType LIMIT 1")
+    suspend fun getLimitForType(businessId: String, transactionType: String): TransactionLimitEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLimit(limit: TransactionLimitEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(limits: List<TransactionLimitEntity>)
+
+    @Query("DELETE FROM transaction_limits WHERE id = :id")
     suspend fun deleteById(id: String)
 }
 

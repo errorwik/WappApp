@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.os.Build
 import android.os.Bundle
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -17,7 +18,6 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
@@ -32,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.wapp.data.local.entity.ContactEntity
+import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.databinding.ActivityMainBinding
 import kotlinx.coroutines.launch
 
@@ -83,10 +84,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE
-        )
+        com.example.wapp.security.DisplaySecurityHelper.applySensitiveWindowFlagIfPhysicalDevice(window)
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -193,6 +191,11 @@ class MainActivity : AppCompatActivity() {
         }
         if (!SimSlotHelper.hasReadPhoneStatePermission(this)) {
             missing.add(Manifest.permission.READ_PHONE_STATE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !WappNotificationHelper.hasNotificationPermission(this)
+        ) {
+            missing.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (missing.isNotEmpty()) {
             permissionsLauncher.launch(missing.toTypedArray())
@@ -487,46 +490,78 @@ class MainActivity : AppCompatActivity() {
         toneGen.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 400)
     }
 
+    private fun triggerLimitAlertFeedback() {
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        when (prefs.getString("alert_mode", "vibration")) {
+            "vibration" -> runCatching { vibratePhone() }
+            "sound" -> runCatching { playWarningSound() }
+            "both" -> {
+                runCatching { vibratePhone() }
+                runCatching { playWarningSound() }
+            }
+        }
+    }
+
     private fun checkLimitAndProceed(
         amountPesewas: Long,
         type: String,
         onProceed: () -> Unit
     ) {
-        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
-        val key = when (type) {
-            "Cash In" -> "limit_cash_in"
-            "Cash Out" -> "limit_cash_out"
-            "Airtime" -> "limit_airtime"
-            "Pay Merchant" -> "limit_pay_merchant"
-            else -> "limit_custom"
-        }
-        val limitCedis = prefs.getInt(key, 0)
-        val limitPesewas = limitCedis.toLong() * 100L
-
-        if (limitCedis > 0 && amountPesewas > limitPesewas) {
-            when (prefs.getString("alert_mode", "vibration")) {
-                "vibration" -> vibratePhone()
-                "sound" -> playWarningSound()
-                "both" -> {
-                    vibratePhone()
-                    playWarningSound()
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            val evaluation = app.container.limitRepository.evaluateTransactionLimit(
+                businessId = activeBusinessId(),
+                transactionType = type,
+                amountPesewas = amountPesewas
+            )
+            when (evaluation) {
+                is LimitRepository.LimitEvaluationResult.Allowed -> onProceed()
+                is LimitRepository.LimitEvaluationResult.Warning -> {
+                    val summary = LimitRepository.formatBreachSummary(evaluation.breaches)
+                    triggerLimitAlertFeedback()
+                    WappNotificationHelper.notifyLimitBreach(
+                        context = this@MainActivity,
+                        type = type,
+                        isBlocked = false,
+                        summary = summary
+                    )
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(R.string.limit_exceeded_title)
+                        .setMessage(
+                            getString(
+                                R.string.limit_warn_message,
+                                type,
+                                InputValidator.formatPesewas(amountPesewas),
+                                summary
+                            )
+                        )
+                        .setPositiveButton(R.string.yes) { _, _ -> onProceed() }
+                        .setNegativeButton(R.string.no, null)
+                        .show()
+                }
+                is LimitRepository.LimitEvaluationResult.Blocked -> {
+                    val summary = LimitRepository.formatBreachSummary(evaluation.breaches)
+                    triggerLimitAlertFeedback()
+                    WappNotificationHelper.notifyLimitBreach(
+                        context = this@MainActivity,
+                        type = type,
+                        isBlocked = true,
+                        summary = summary
+                    )
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle(R.string.limit_blocked_title)
+                        .setMessage(
+                            getString(
+                                R.string.limit_blocked_message,
+                                type,
+                                InputValidator.formatPesewas(amountPesewas),
+                                summary
+                            )
+                        )
+                        .setPositiveButton(R.string.action_ok, null)
+                        .show()
                 }
             }
-            AlertDialog.Builder(this)
-                .setTitle(R.string.limit_exceeded_title)
-                .setMessage(
-                    getString(
-                        R.string.limit_exceeded_message,
-                        InputValidator.formatPesewas(amountPesewas),
-                        limitCedis,
-                        type
-                    )
-                )
-                .setPositiveButton(R.string.yes) { _, _ -> onProceed() }
-                .setNegativeButton(R.string.no, null)
-                .show()
-        } else {
-            onProceed()
         }
     }
 
@@ -657,6 +692,14 @@ class MainActivity : AppCompatActivity() {
                     if (txId != null) {
                         lifecycleScope.launch {
                             txRepo.updateTransactionStatus(txId, finalStatus, finalResponse)
+                            WappNotificationHelper.notifyTransactionOutcome(
+                                context = applicationContext,
+                                transactionId = txId,
+                                type = type,
+                                amountPesewas = amountPesewas,
+                                number = number,
+                                status = finalStatus
+                            )
                         }
                     }
                     runOnUiThread {

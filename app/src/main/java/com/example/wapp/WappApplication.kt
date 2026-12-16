@@ -8,6 +8,7 @@ import com.example.wapp.data.local.WappDatabase
 import com.example.wapp.data.remote.AuthRepository
 import com.example.wapp.data.remote.BusinessRepository
 import com.example.wapp.data.repository.ContactRepository
+import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.data.repository.TransactionRepository
 import com.example.wapp.data.repository.WorkflowRepository
 import com.example.wapp.security.AppLockManager
@@ -26,6 +27,7 @@ class AppContainer(context: Context) {
     val database: WappDatabase = WappDatabase.getInstance(appContext)
     val workflowRepository = WorkflowRepository(database.workflowDao())
     val contactRepository = ContactRepository(database.contactDao())
+    val limitRepository = LimitRepository(database.limitDao(), database.transactionDao())
     val transactionRepository = TransactionRepository(
         database.transactionDao(),
         database.transactionResponseDao()
@@ -34,7 +36,8 @@ class AppContainer(context: Context) {
         context = appContext,
         workflowDao = database.workflowDao(),
         transactionDao = database.transactionDao(),
-        contactDao = database.contactDao()
+        contactDao = database.contactDao(),
+        limitDao = database.limitDao()
     )
 
     val sessionPrefs = SessionPreferences(appContext)
@@ -80,6 +83,7 @@ class WappApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        runCatching { com.google.firebase.FirebaseApp.initializeApp(this) }
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(container.appLockManager)
         appScope.launch {

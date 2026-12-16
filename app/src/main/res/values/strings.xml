@@ -286,4 +286,47 @@
     <string name="label_receipt_date">Date &amp; Time</string>
     <string name="label_receipt_operator">Operator</string>
     <string name="label_receipt_ref">Network Ref</string>
+
+    <!-- Phase 5: Multi-period Limits, Visual Step Editor & Notifications -->
+    <string name="btn_advanced_limits">Daily / Weekly / Monthly Limits &amp; Rules</string>
+    <string name="limits_title">Transaction Limits</string>
+    <string name="limits_subtitle">Set per-transaction, daily, weekly, and monthly limits in GHS (leave 0 or blank for unlimited).</string>
+    <string name="label_per_tx_max">Per-Transaction Max (GHS)</string>
+    <string name="label_daily_max">Daily Max (GHS)</string>
+    <string name="label_weekly_max">Weekly Max (GHS)</string>
+    <string name="label_monthly_max">Monthly Max (GHS)</string>
+    <string name="enforcement_heading">When Limit Is Exceeded</string>
+    <string name="enforcement_warn">Warn &amp; ask confirmation</string>
+    <string name="enforcement_block">Hard block (prevent USSD dial)</string>
+    <string name="btn_save_limit_rule">Save Limit Rule</string>
+    <string name="limits_summary_heading">Configured Rules</string>
+    <string name="limit_rule_saved">Limit rule saved for %1$s</string>
+    <string name="limit_blocked_title">Transaction Blocked by Limit</string>
+    <string name="limit_blocked_message">Cannot dial %1$s for GHS %2$s:\n\n%3$s\n\nUpdate your limits under Settings if an Admin approves a higher amount.</string>
+    <string name="limit_warn_message">%1$s for GHS %2$s exceeds configured limits:\n\n%3$s\n\nDo you want to proceed anyway?</string>
+    <string name="error_limit_amount">Enter a valid GHS amount (e.g. 500 or 500.00) or leave blank for 0</string>
+    <string name="notifications_heading">Alerts &amp; Notifications</string>
+    <string name="switch_notify_tx_result">Notify when USSD transaction finishes</string>
+    <string name="switch_notify_limit_breach">Notify when a transaction limit is exceeded</string>
+    <string name="notif_channel_tx_name">Transaction Updates</string>
+    <string name="notif_channel_tx_desc">Alerts for completed or unclear MoMo USSD transactions</string>
+    <string name="notif_channel_alerts_name">Limit &amp; Security Alerts</string>
+    <string name="notif_channel_alerts_desc">High-priority alerts when transaction limits are exceeded or blocked</string>
+
+    <!-- Visual Step Editor & Default *171# Workflows -->
+    <string name="visual_steps_heading">Visual Step Sequence</string>
+    <string name="visual_steps_helper">Add, edit, or reorder steps below. Changes sync directly with the step string above.</string>
+    <string name="btn_add_auto_step">+ Add Auto Step</string>
+    <string name="btn_add_manual_step">+ Add Manual Step</string>
+    <string name="btn_step_up">Up</string>
+    <string name="btn_step_down">Down</string>
+    <string name="btn_reset_default_flow">Reset to *171# Default</string>
+    <string name="default_flows_heading">Built-in *171# Workflows</string>
+    <string name="default_flows_helper">Tap a built-in MTN workflow to view, customize steps, or reset back to default.</string>
+    <string name="reset_default_confirm_title">Reset Workflow?</string>
+    <string name="reset_default_confirm_msg">Restore \'%1$s\' to the original MTN *171# steps?</string>
+    <string name="default_flow_reset_done">Restored default *171# steps</string>
+    <string name="add_step_dialog_title">Add USSD Step</string>
+    <string name="edit_step_dialog_title">Edit USSD Step</string>
+    <string name="label_step_value">Step Value / Option (e.g. 1, 3, &lt;amount&gt;)</string>
 </resources>

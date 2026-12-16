@@ -147,6 +147,58 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
+            <!-- Visual Step Builder / Reorder List -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:text="@string/visual_steps_heading"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/visual_steps_helper"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/add_auto_step_btn"
+                    style="@style/Widget.Wapp.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                    android:layout_weight="1"
+                    android:text="@string/btn_add_auto_step"
+                    android:textSize="12sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/add_manual_step_btn"
+                    style="@style/Widget.Wapp.Button.Outlined"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/wapp_spacing_xs"
+                    android:layout_weight="1"
+                    android:text="@string/btn_add_manual_step"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/visual_steps_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:orientation="vertical" />
+
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/sim_input_layout"
                 style="@style/Widget.Wapp.TextInputLayout"
@@ -208,6 +260,15 @@
                     android:visibility="gone" />
             </LinearLayout>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/reset_default_flow_btn"
+                style="@style/Widget.Wapp.Button.TextDanger"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:text="@string/btn_reset_default_flow"
+                android:visibility="gone" />
+
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
@@ -235,6 +296,35 @@
 
             <LinearLayout
                 android:id="@+id/saved_ussd_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="@dimen/wapp_spacing_md"
+                android:background="@color/wapp_divider" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/default_flows_heading"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:layout_marginBottom="@dimen/wapp_spacing_sm"
+                android:text="@string/default_flows_helper"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="12sp" />
+
+            <LinearLayout
+                android:id="@+id/default_flows_list"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />

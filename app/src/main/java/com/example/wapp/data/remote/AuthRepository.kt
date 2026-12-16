@@ -64,7 +64,9 @@ class AuthRepository(
 
     suspend fun attemptAutoSignIn(context: Context): FirebaseUser? {
         auth.currentUser?.let { existing ->
-            syncUserProfile(existing)
+            kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                syncUserProfile(existing)
+            }
             return existing
         }
         if (!sessionPrefs.isRememberMeEnabled()) return null
