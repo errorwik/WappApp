@@ -1,0 +1,353 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() &&
+             request.auth.token.email != null &&
+             request.auth.token.email_verified == true;
+    }
+
+    function authEmail() {
+      return request.auth.token.email;
+    }
+
+    function isTimestampValid(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 3 && email.size() <= 254 && email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidAdminUidsList(list) {
+      return list is list &&
+             list.size() >= 1 &&
+             list.size() <= 20 &&
+             list[0] is string &&
+             list[0].size() >= 1 &&
+             list[0].size() <= 128;
+    }
+
+    function isValidPermissions(perms) {
+      return perms is map &&
+             perms.keys().hasAll(['canRunTransactions', 'canEditCustomUssd', 'canViewHistory', 'canManageSettings']) &&
+             perms.keys().hasOnly(['canRunTransactions', 'canEditCustomUssd', 'canViewHistory', 'canManageSettings']) &&
+             perms.canRunTransactions is bool &&
+             perms.canEditCustomUssd is bool &&
+             perms.canViewHistory is bool &&
+             perms.canManageSettings is bool;
+    }
+
+    function isBusinessAdmin(businessId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data.active == true &&
+             get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data.role == 'ADMIN';
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'emailVerified', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'email', 'fullName', 'emailVerified', 'activeBusinessId', 'createdAt', 'updatedAt']) &&
+             data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+             isValidEmail(data.email) &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100 &&
+             data.emailVerified is bool &&
+             (!('activeBusinessId' in data) || isValidId(data.activeBusinessId)) &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidUserMembership(data, userId, businessId) {
+      return data.keys().hasAll(['businessId', 'businessName', 'uid', 'role', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['businessId', 'businessName', 'uid', 'role', 'createdAt', 'updatedAt']) &&
+             data.businessId == businessId &&
+             isValidId(data.businessId) &&
+             data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 100 &&
+             data.uid == userId &&
+             isValidId(data.uid) &&
+             data.role in ['ADMIN', 'OPERATOR'] &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidBusiness(data) {
+      return data.keys().hasAll(['name', 'ownerUid', 'adminUids', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['name', 'ownerUid', 'adminUids', 'createdAt', 'updatedAt']) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+             isValidId(data.ownerUid) &&
+             isValidAdminUidsList(data.adminUids) &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidMember(data, businessId, memberUid) {
+      return data.keys().hasAll(['businessId', 'uid', 'email', 'displayName', 'role', 'permissions', 'active', 'adminUids', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['businessId', 'uid', 'email', 'displayName', 'role', 'permissions', 'active', 'adminUids', 'inviteId', 'createdAt', 'updatedAt']) &&
+             data.businessId == businessId &&
+             isValidId(data.businessId) &&
+             data.uid == memberUid &&
+             isValidId(data.uid) &&
+             isValidEmail(data.email) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             data.role in ['ADMIN', 'OPERATOR'] &&
+             isValidPermissions(data.permissions) &&
+             data.active is bool &&
+             isValidAdminUidsList(data.adminUids) &&
+             (!('inviteId' in data) || isValidId(data.inviteId)) &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['businessId', 'businessName', 'email', 'role', 'permissions', 'status', 'invitedByUid', 'adminUids', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['businessId', 'businessName', 'email', 'role', 'permissions', 'status', 'invitedByUid', 'adminUids', 'acceptedByUid', 'createdAt', 'updatedAt']) &&
+             isValidId(data.businessId) &&
+             data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 100 &&
+             isValidEmail(data.email) &&
+             data.role == 'OPERATOR' &&
+             isValidPermissions(data.permissions) &&
+             data.status in ['PENDING', 'ACCEPTED', 'REVOKED'] &&
+             isValidId(data.invitedByUid) &&
+             isValidAdminUidsList(data.adminUids) &&
+             (!('acceptedByUid' in data) || isValidId(data.acceptedByUid)) &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    // --- 1. USERS (OWNER-ONLY PII ISOLATION; NO ROLE FIELDS) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().uid == request.auth.uid &&
+                       (request.auth.token.email == null || incoming().email == request.auth.token.email) &&
+                       incoming().emailVerified == (request.auth.token.email_verified == true);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().uid == existing().uid &&
+                       incoming().email == existing().email &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().emailVerified == (request.auth.token.email_verified == true) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'emailVerified', 'activeBusinessId', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /memberships/{businessId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(businessId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        // Enforces that the user cannot forge a membership summary without an active authoritative member doc
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(businessId) &&
+                         request.auth.uid == userId &&
+                         isValidUserMembership(incoming(), userId, businessId) &&
+                         getAfter(/databases/$(database)/documents/businesses/$(businessId)/members/$(userId)).data.role == incoming().role &&
+                         getAfter(/databases/$(database)/documents/businesses/$(businessId)/members/$(userId)).data.active == true;
+
+        allow update: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(businessId) &&
+                         request.auth.uid == userId &&
+                         isValidUserMembership(incoming(), userId, businessId) &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().uid == existing().uid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().role == get(/databases/$(database)/documents/businesses/$(businessId)/members/$(userId)).data.role &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'role', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(businessId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- 2. BUSINESSES & MEMBERS ---
+    match /businesses/{businessId} {
+      allow get: if isSignedIn() &&
+                    isValidId(businessId) &&
+                    (existing().ownerUid == request.auth.uid ||
+                     request.auth.uid in existing().adminUids ||
+                     exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)));
+
+      allow list: if isSignedIn() && request.auth.uid in resource.data.adminUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(businessId) &&
+                       isEmailVerified() &&
+                       isValidBusiness(incoming()) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().adminUids == [request.auth.uid] &&
+                       existsAfter(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid));
+
+      allow update: if isSignedIn() &&
+                       isValidId(businessId) &&
+                       isValidBusiness(incoming()) &&
+                       (existing().ownerUid == request.auth.uid || isBusinessAdmin(businessId)) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (incoming().ownerUid in incoming().adminUids) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'adminUids', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow get: if isSignedIn() &&
+                      isValidId(businessId) &&
+                      isValidId(memberUid) &&
+                      (request.auth.uid == memberUid || isBusinessAdmin(businessId));
+
+        allow list: if isSignedIn() &&
+                       (request.auth.uid in resource.data.adminUids || resource.data.uid == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(businessId) &&
+                         isValidId(memberUid) &&
+                         isValidMember(incoming(), businessId, memberUid) &&
+                         (
+                           // 1. Owner creating business atomically with their own ADMIN membership
+                           (
+                             request.auth.uid == memberUid &&
+                             isEmailVerified() &&
+                             incoming().role == 'ADMIN' &&
+                             incoming().active == true &&
+                             incoming().adminUids == [request.auth.uid] &&
+                             getAfter(/databases/$(database)/documents/businesses/$(businessId)).data.ownerUid == request.auth.uid
+                           ) ||
+                           // 2. Invited operator accepting a valid PENDING invite addressed to their verified email
+                           (
+                             request.auth.uid == memberUid &&
+                             isEmailVerified() &&
+                             incoming().role == 'OPERATOR' &&
+                             incoming().active == true &&
+                             incoming().email == authEmail() &&
+                             ('inviteId' in incoming()) &&
+                             get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.businessId == businessId &&
+                             get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.email == authEmail() &&
+                             get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.status == 'PENDING' &&
+                             incoming().permissions == get(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.permissions &&
+                             getAfter(/databases/$(database)/documents/invites/$(incoming().inviteId)).data.status == 'ACCEPTED'
+                           ) ||
+                           // 3. Existing Business Admin directly adding a member
+                           (
+                             isBusinessAdmin(businessId) &&
+                             incoming().uid == memberUid
+                           )
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(businessId) &&
+                         isValidId(memberUid) &&
+                         isValidMember(incoming(), businessId, memberUid) &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().uid == existing().uid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (
+                           // Tier 1: Business Admin can manage role, permissions, active flag, adminUids, displayName
+                           (
+                             isBusinessAdmin(businessId) &&
+                             !(memberUid == get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerUid &&
+                               (incoming().role != 'ADMIN' || incoming().active != true)) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['role', 'permissions', 'active', 'adminUids', 'displayName', 'updatedAt'])
+                           ) ||
+                           // Tier 2: Active member can ONLY edit their own displayName (NEVER role/permissions/active)
+                           (
+                             request.auth.uid == memberUid &&
+                             existing().active == true &&
+                             incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+                           )
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(businessId) &&
+                         isValidId(memberUid) &&
+                         isBusinessAdmin(businessId) &&
+                         memberUid != get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerUid;
+      }
+    }
+
+    // --- 3. INVITATIONS ---
+    match /invites/{inviteId} {
+      allow get: if isSignedIn() &&
+                    isValidId(inviteId) &&
+                    ((isEmailVerified() && existing().email == authEmail()) ||
+                     request.auth.uid in existing().adminUids ||
+                     existing().invitedByUid == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     ((isEmailVerified() && resource.data.email == authEmail()) ||
+                      request.auth.uid in resource.data.adminUids ||
+                      resource.data.invitedByUid == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       isEmailVerified() &&
+                       isValidInvite(incoming()) &&
+                       incoming().invitedByUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().role == 'OPERATOR' &&
+                       !('acceptedByUid' in incoming()) &&
+                       isBusinessAdmin(incoming().businessId) &&
+                       incoming().adminUids == get(/databases/$(database)/documents/businesses/$(incoming().businessId)).data.adminUids;
+
+      allow update: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       isValidInvite(incoming()) &&
+                       incoming().businessId == existing().businessId &&
+                       incoming().email == existing().email &&
+                       incoming().invitedByUid == existing().invitedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'PENDING' &&
+                       (
+                         // Admin updates permissions or revokes invite
+                         (
+                           isBusinessAdmin(existing().businessId) &&
+                           incoming().status in ['PENDING', 'REVOKED'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['permissions', 'status', 'adminUids', 'updatedAt'])
+                         ) ||
+                         // Verified invitee accepts invite atomically while creating member doc
+                         (
+                           isEmailVerified() &&
+                           existing().email == authEmail() &&
+                           incoming().status == 'ACCEPTED' &&
+                           incoming().acceptedByUid == request.auth.uid &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'acceptedByUid', 'updatedAt']) &&
+                           existsAfter(/databases/$(database)/documents/businesses/$(existing().businessId)/members/$(request.auth.uid))
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(inviteId) &&
+                       isBusinessAdmin(existing().businessId);
+    }
+  }
+}

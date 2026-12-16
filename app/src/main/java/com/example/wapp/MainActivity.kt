@@ -1,0 +1,812 @@
+package com.example.wapp
+
+import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.Bundle
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.example.wapp.data.local.entity.ContactEntity
+import com.example.wapp.databinding.ActivityMainBinding
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var app: WappApplication
+    private val ussdViewModel: UssdViewModel by viewModels()
+    private lateinit var contactAdapter: ContactAutoCompleteAdapter
+    private var phoneTextWatcher: TextWatcher? = null
+    private var isUpdatingPhoneText = false
+    private var userManuallyChangedSim = false
+
+    private val ussdResponseListener: (String) -> Unit = { response ->
+        runOnUiThread {
+            binding.ussdResponseText.text = response
+            binding.ussdResponseContainer.visibility = View.VISIBLE
+            binding.ussdCancelButton.visibility = View.GONE
+            binding.ussdOkButton.visibility = View.VISIBLE
+            ussdViewModel.postResponse(response)
+        }
+    }
+
+    private val permissionsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { results ->
+        if (results.containsKey(Manifest.permission.CALL_PHONE)) {
+            val granted = results[Manifest.permission.CALL_PHONE] == true
+            Toast.makeText(
+                this,
+                getString(if (granted) R.string.call_permission_granted else R.string.call_permission_denied),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+        refreshSimSlotLabels()
+    }
+
+    private val contactPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val selectedPhone = result.data?.getStringExtra(ContactsActivity.EXTRA_SELECTED_PHONE)
+                ?.trim().orEmpty()
+            if (selectedPhone.isNotEmpty()) {
+                setPhoneFieldText(selectedPhone)
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        app = application as WappApplication
+        lifecycleScope.launch { app.ensureInitialized() }
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainRoot) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
+        setupSimSelection()
+        setupPhoneAutoComplete()
+        setupUssdResponseListener()
+        setupInputWatchers()
+        setupButtonActions()
+        setupTopAppBarMenu()
+        observeUssdEngineState()
+        promptAccessibilityIfNeeded()
+        requestStartupPermissionsIfNeeded()
+        handleIncomingContactSelection(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingContactSelection(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshWorkspaceHeader()
+        refreshSimSlotLabels()
+        applyDefaultSimIfUnchanged()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        app.container.appLockManager.recordUserInteraction()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onDestroy() {
+        UssdEventBus.unsubscribe(ussdResponseListener)
+        super.onDestroy()
+    }
+
+    private fun handleIncomingContactSelection(incomingIntent: Intent?) {
+        val selectedPhone = incomingIntent?.getStringExtra(ContactsActivity.EXTRA_SELECTED_PHONE)
+            ?.trim().orEmpty()
+        if (selectedPhone.isNotEmpty()) {
+            setPhoneFieldText(selectedPhone)
+            incomingIntent?.removeExtra(ContactsActivity.EXTRA_SELECTED_PHONE)
+        }
+    }
+
+    private fun setPhoneFieldText(value: String) {
+        isUpdatingPhoneText = true
+        binding.phoneEdit.setText(value)
+        binding.phoneEdit.setSelection(value.length)
+        binding.phoneEdit.dismissDropDown()
+        binding.phoneInputLayout.error = null
+        isUpdatingPhoneText = false
+    }
+
+    private fun activeBusinessId(): String {
+        return app.container.sessionPrefs.getCachedSession()?.businessId ?: "local"
+    }
+
+    private fun refreshWorkspaceHeader() {
+        val session = app.container.sessionPrefs.getCachedSession()
+        if (session != null) {
+            binding.topAppBar.subtitle = "${session.businessName} · ${session.role.name}"
+        } else {
+            binding.topAppBar.subtitle = null
+        }
+    }
+
+    private fun canPerformAction(check: (com.example.wapp.data.remote.BusinessSession) -> Boolean): Boolean {
+        val session = app.container.sessionPrefs.getCachedSession() ?: return true
+        if (!session.active) {
+            Toast.makeText(this, getString(R.string.member_deactivated_notice), Toast.LENGTH_LONG).show()
+            return false
+        }
+        if (!check(session)) {
+            Toast.makeText(this, getString(R.string.permission_denied_action), Toast.LENGTH_SHORT).show()
+            return false
+        }
+        return true
+    }
+
+    private fun hasCallPermission(): Boolean {
+        return ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.CALL_PHONE
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestStartupPermissionsIfNeeded() {
+        val missing = mutableListOf<String>()
+        if (!hasCallPermission()) {
+            missing.add(Manifest.permission.CALL_PHONE)
+        }
+        if (!SimSlotHelper.hasReadPhoneStatePermission(this)) {
+            missing.add(Manifest.permission.READ_PHONE_STATE)
+        }
+        if (missing.isNotEmpty()) {
+            permissionsLauncher.launch(missing.toTypedArray())
+        }
+    }
+
+    private fun setupSimSelection() {
+        binding.sim0Radio.setOnClickListener { userManuallyChangedSim = true }
+        binding.sim1Radio.setOnClickListener { userManuallyChangedSim = true }
+        refreshSimSlotLabels()
+        applyDefaultSimIfUnchanged()
+    }
+
+    private fun refreshSimSlotLabels() {
+        val sims = SimSlotHelper.getAvailableSims(this)
+        sims.getOrNull(0)?.let { binding.sim0Radio.text = it.radioLabel }
+        sims.getOrNull(1)?.let { binding.sim1Radio.text = it.radioLabel }
+    }
+
+    private fun applyDefaultSimIfUnchanged() {
+        if (userManuallyChangedSim) return
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val fallbackSim = prefs.getInt("default_sim_slot", 0)
+        setSelectedSimRadio(fallbackSim)
+
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            val roomSettings = app.container.database.appSettingsDao().getLocalSettings()
+            if (!userManuallyChangedSim && roomSettings != null) {
+                setSelectedSimRadio(roomSettings.defaultSimSlot)
+            }
+        }
+    }
+
+    private fun setSelectedSimRadio(slot: Int) {
+        if (slot == 1) {
+            binding.sim1Radio.isChecked = true
+        } else {
+            binding.sim0Radio.isChecked = true
+        }
+    }
+
+    private fun setupPhoneAutoComplete() {
+        contactAdapter = ContactAutoCompleteAdapter(this)
+        binding.phoneEdit.setAdapter(contactAdapter)
+        binding.phoneEdit.threshold = 1
+
+        binding.phoneEdit.setOnItemClickListener { parent, _, position, _ ->
+            val selectedItem = parent.getItemAtPosition(position)
+            val selectedNumber = when (selectedItem) {
+                is ContactEntity -> selectedItem.phone
+                else -> selectedItem?.toString()?.trim().orEmpty()
+            }
+            if (selectedNumber.isNotEmpty()) {
+                setPhoneFieldText(selectedNumber)
+            }
+        }
+
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.container.contactRepository.observeContacts(activeBusinessId()).collect { contacts ->
+                    contactAdapter.updateContacts(contacts)
+                }
+            }
+        }
+    }
+
+    private fun setupUssdResponseListener() {
+        UssdEventBus.subscribe(ussdResponseListener)
+        binding.ussdOkButton.setOnClickListener {
+            binding.ussdResponseContainer.visibility = View.GONE
+        }
+        binding.ussdCancelButton.setOnClickListener {
+            UssdAccessibilityService.cancelSession()
+        }
+    }
+
+    private fun observeUssdEngineState() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                UssdEventBus.sessionState.collect { snapshot ->
+                    when (snapshot.state) {
+                        UssdEngineState.IDLE -> {
+                            binding.ussdStatusText.visibility = View.GONE
+                            binding.ussdCancelButton.visibility = View.GONE
+                        }
+                        UssdEngineState.FINISHED -> {
+                            binding.ussdStatusText.visibility = View.VISIBLE
+                            binding.ussdStatusText.text = snapshot.message
+                            binding.ussdCancelButton.visibility = View.GONE
+                            binding.ussdOkButton.visibility = View.VISIBLE
+                        }
+                        else -> {
+                            binding.ussdResponseContainer.visibility = View.VISIBLE
+                            binding.ussdStatusText.visibility = View.VISIBLE
+                            binding.ussdStatusText.text = snapshot.message
+                            binding.ussdResponseText.text = snapshot.message
+                            binding.ussdCancelButton.visibility = View.VISIBLE
+                            binding.ussdOkButton.visibility = View.GONE
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun setupInputWatchers() {
+        phoneTextWatcher = object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                if (isUpdatingPhoneText || s == null) return
+                binding.phoneInputLayout.error = null
+            }
+
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        }
+        binding.phoneEdit.addTextChangedListener(phoneTextWatcher)
+
+        binding.amountEdit.addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(s: Editable?) {
+                binding.amountInputLayout.error = null
+            }
+
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+        })
+
+        binding.portedCheck.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                Toast.makeText(this, getString(R.string.ported_note), Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        binding.clearButton.setOnClickListener {
+            binding.amountEdit.text?.clear()
+            binding.phoneEdit.text?.clear()
+            binding.amountInputLayout.error = null
+            binding.phoneInputLayout.error = null
+            binding.portedCheck.isChecked = false
+        }
+    }
+
+    private fun setupButtonActions() {
+        binding.pickContactButton.setOnClickListener {
+            val intent = Intent(this, ContactsActivity::class.java).apply {
+                putExtra(ContactsActivity.EXTRA_PICKER_MODE, true)
+            }
+            contactPickerLauncher.launch(intent)
+        }
+        binding.saveContactButton.setOnClickListener {
+            val currentPhone = binding.phoneEdit.text?.toString()?.trim().orEmpty()
+            val intent = Intent(this, ContactsActivity::class.java).apply {
+                putExtra(ContactsActivity.EXTRA_PICKER_MODE, true)
+                if (currentPhone.isNotEmpty()) {
+                    putExtra(ContactsActivity.EXTRA_PREFILL_PHONE, currentPhone)
+                }
+            }
+            contactPickerLauncher.launch(intent)
+        }
+
+        binding.cashInButton.setOnClickListener {
+            if (canPerformAction { it.permissions.canRunTransactions }) handleCashIn()
+        }
+        binding.cashOutButton.setOnClickListener {
+            if (canPerformAction { it.permissions.canRunTransactions }) handleCashOut()
+        }
+        binding.airtimeButton.setOnClickListener {
+            if (canPerformAction { it.permissions.canRunTransactions }) handleAirtime()
+        }
+        binding.payMerchantButton.setOnClickListener {
+            if (canPerformAction { it.permissions.canRunTransactions }) handlePayMerchant()
+        }
+        binding.customUssdButton.setOnClickListener {
+            if (canPerformAction { it.permissions.canRunTransactions }) handleCustomUssd()
+        }
+        binding.createCustomButton.setOnClickListener {
+            if (canPerformAction { it.permissions.canEditCustomUssd }) {
+                startActivity(Intent(this, CustomUssdActivity::class.java))
+            }
+        }
+    }
+
+    private fun setupTopAppBarMenu() {
+        binding.topAppBar.setOnMenuItemClickListener { menuItem ->
+            when (menuItem.itemId) {
+                R.id.action_history -> {
+                    if (canPerformAction { it.permissions.canViewHistory }) {
+                        startActivity(Intent(this, TransactionHistoryActivity::class.java))
+                    }
+                    true
+                }
+                R.id.action_contacts -> {
+                    val intent = Intent(this, ContactsActivity::class.java).apply {
+                        putExtra(ContactsActivity.EXTRA_PICKER_MODE, true)
+                    }
+                    contactPickerLauncher.launch(intent)
+                    true
+                }
+                R.id.action_account -> {
+                    startActivity(Intent(this, ProfileActivity::class.java))
+                    true
+                }
+                R.id.action_lock_app -> {
+                    if (app.container.appLockManager.isEnabled()) {
+                        app.container.appLockManager.lockNow(this)
+                    } else {
+                        startActivity(Intent(this, LockSettingsActivity::class.java))
+                    }
+                    true
+                }
+                R.id.action_settings -> {
+                    if (canPerformAction { it.permissions.canManageSettings }) {
+                        startActivity(Intent(this, SettingsActivity::class.java))
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun promptAccessibilityIfNeeded() {
+        if (!isAccessibilityServiceEnabled()) {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.accessibility_prompt_title)
+                .setMessage(R.string.accessibility_prompt_message)
+                .setPositiveButton(R.string.open_accessibility_settings) { _, _ ->
+                    startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                }
+                .setNegativeButton(R.string.later, null)
+                .show()
+        }
+    }
+
+    private fun isAccessibilityServiceEnabled(): Boolean {
+        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
+        val enabledServices =
+            am.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+        return enabledServices.any { it.id.contains(packageName) }
+    }
+
+    private fun selectedSimSlot(): Int = if (binding.sim1Radio.isChecked) 1 else 0
+
+    private fun selectedSimLabel(simSlot: Int): String {
+        return SimSlotHelper.resolveSimLabel(this, simSlot)
+    }
+
+    private fun validateAmount(): Long? {
+        val raw = binding.amountEdit.text?.toString().orEmpty()
+        val pesewas = InputValidator.parsePesewas(raw)
+        if (pesewas == null) {
+            binding.amountInputLayout.error = getString(R.string.error_amount_required)
+            return null
+        }
+        return pesewas
+    }
+
+    private fun validateStandardPhone(): String? {
+        val raw = binding.phoneEdit.text?.toString().orEmpty()
+        val result = InputValidator.validateGhanaPhone(raw)
+        if (!result.isValid) {
+            binding.phoneInputLayout.error = getString(R.string.error_phone_invalid)
+            return null
+        }
+        return result.normalizedForUssd
+    }
+
+    private fun validateMerchant(): String? {
+        val raw = binding.phoneEdit.text?.toString().orEmpty()
+        val result = InputValidator.validateMerchantNumber(raw)
+        if (!result.isValid) {
+            binding.phoneInputLayout.error = getString(R.string.error_merchant_invalid)
+            return null
+        }
+        return result.normalizedForUssd
+    }
+
+    private fun vibratePhone() {
+        val vibrator = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+            vm.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+        }
+        vibrator.vibrate(VibrationEffect.createOneShot(400, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    private fun playWarningSound() {
+        val toneGen = ToneGenerator(AudioManager.STREAM_ALARM, 100)
+        toneGen.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 400)
+    }
+
+    private fun checkLimitAndProceed(
+        amountPesewas: Long,
+        type: String,
+        onProceed: () -> Unit
+    ) {
+        val prefs = getSharedPreferences("settings", Context.MODE_PRIVATE)
+        val key = when (type) {
+            "Cash In" -> "limit_cash_in"
+            "Cash Out" -> "limit_cash_out"
+            "Airtime" -> "limit_airtime"
+            "Pay Merchant" -> "limit_pay_merchant"
+            else -> "limit_custom"
+        }
+        val limitCedis = prefs.getInt(key, 0)
+        val limitPesewas = limitCedis.toLong() * 100L
+
+        if (limitCedis > 0 && amountPesewas > limitPesewas) {
+            when (prefs.getString("alert_mode", "vibration")) {
+                "vibration" -> vibratePhone()
+                "sound" -> playWarningSound()
+                "both" -> {
+                    vibratePhone()
+                    playWarningSound()
+                }
+            }
+            AlertDialog.Builder(this)
+                .setTitle(R.string.limit_exceeded_title)
+                .setMessage(
+                    getString(
+                        R.string.limit_exceeded_message,
+                        InputValidator.formatPesewas(amountPesewas),
+                        limitCedis,
+                        type
+                    )
+                )
+                .setPositiveButton(R.string.yes) { _, _ -> onProceed() }
+                .setNegativeButton(R.string.no, null)
+                .show()
+        } else {
+            onProceed()
+        }
+    }
+
+    private fun checkDuplicateAndConfirm(
+        type: String,
+        number: String,
+        amountPesewas: Long,
+        simSlot: Int,
+        dialCode: String,
+        steps: List<Step>
+    ) {
+        if (UssdAccessibilityService.isSessionActive()) {
+            Toast.makeText(this, getString(R.string.session_active_error), Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val showConfirm = {
+            val formattedAmount = InputValidator.formatPesewas(amountPesewas)
+            AlertDialog.Builder(this)
+                .setTitle(R.string.confirm_transaction_title)
+                .setMessage(
+                    getString(
+                        R.string.confirm_transaction_message,
+                        type,
+                        number.ifBlank { "-" },
+                        formattedAmount,
+                        selectedSimLabel(simSlot),
+                        dialCode
+                    )
+                )
+                .setPositiveButton(R.string.confirm_dial) { _, _ ->
+                    executeTransaction(
+                        type = type,
+                        number = number,
+                        amountPesewas = amountPesewas,
+                        simSlot = simSlot,
+                        dialCode = dialCode,
+                        steps = steps
+                    )
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
+
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            val isDuplicate = app.container.transactionRepository.hasRecentDuplicate(
+                type = type,
+                number = number,
+                amountPesewas = amountPesewas
+            )
+            if (isDuplicate) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(R.string.duplicate_warning_title)
+                    .setMessage(
+                        getString(
+                            R.string.duplicate_warning_message,
+                            type,
+                            number.ifBlank { "-" },
+                            InputValidator.formatPesewas(amountPesewas)
+                        )
+                    )
+                    .setPositiveButton(R.string.proceed_anyway) { _, _ -> showConfirm() }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            } else {
+                showConfirm()
+            }
+        }
+    }
+
+    private fun executeTransaction(
+        type: String,
+        number: String,
+        amountPesewas: Long,
+        simSlot: Int,
+        dialCode: String,
+        steps: List<Step>
+    ) {
+        if (!hasCallPermission()) {
+            Toast.makeText(this, getString(R.string.call_permission_required), Toast.LENGTH_SHORT).show()
+            permissionsLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
+            return
+        }
+        if (UssdAccessibilityService.isSessionActive()) {
+            Toast.makeText(this, getString(R.string.session_active_error), Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val formattedAmount = InputValidator.formatPesewas(amountPesewas)
+        val description = when (type) {
+            "Cash In" -> "Cash In to $number @ GHS $formattedAmount"
+            "Cash Out" -> "Cash Out from $number @ GHS $formattedAmount"
+            "Airtime" -> "Airtime top-up for $number @ GHS $formattedAmount"
+            "Pay Merchant" -> "Paid Merchant $number @ GHS $formattedAmount"
+            else -> "$type with $number @ GHS $formattedAmount"
+        }
+
+        val session = app.container.sessionPrefs.getCachedSession()
+        val networkLabel = SimSlotHelper.resolveNetworkLabel(this, simSlot)
+
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            val txRepo = app.container.transactionRepository
+
+            // Product Rule 4: Save locally as PENDING in Room BEFORE dialling
+            val pendingRecord = txRepo.savePendingTransaction(
+                type = type,
+                number = number,
+                amountPesewas = amountPesewas,
+                simSlot = simSlot,
+                description = description,
+                businessId = session?.businessId ?: "local",
+                operatorUid = session?.uid ?: "local",
+                network = networkLabel
+            )
+
+            val started = UssdAccessibilityService.startSequence(
+                newSequence = steps,
+                transactionId = pendingRecord.id,
+                dialCode = dialCode,
+                onStepAudit = { txId, stepIndex, stepType, promptText, selection ->
+                    if (txId != null) {
+                        txRepo.recordPromptStep(txId, stepIndex, stepType, promptText, selection)
+                    }
+                },
+                onFinished = { txId, finalStatus, finalResponse ->
+                    if (txId != null) {
+                        lifecycleScope.launch {
+                            txRepo.updateTransactionStatus(txId, finalStatus, finalResponse)
+                        }
+                    }
+                    runOnUiThread {
+                        app.container.appLockManager.onUssdSessionFinished()
+                    }
+                }
+            )
+            if (!started) {
+                Toast.makeText(this@MainActivity, getString(R.string.session_active_error), Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+
+            txRepo.updateTransactionStatus(pendingRecord.id, TransactionStatus.PROCESSING)
+
+            val dialIntent = SimSlotHelper.buildCallIntent(this@MainActivity, dialCode, simSlot)
+            try {
+                startActivity(dialIntent)
+            } catch (e: SecurityException) {
+                UssdAccessibilityService.cancelSession("Call permission denied")
+                txRepo.updateTransactionStatus(
+                    pendingRecord.id,
+                    TransactionStatus.FAILED,
+                    "Call permission denied"
+                )
+                Toast.makeText(this@MainActivity, getString(R.string.call_permission_denied), Toast.LENGTH_SHORT).show()
+            } catch (e: Exception) {
+                UssdAccessibilityService.cancelSession("Dial failed: ${e.message}")
+                txRepo.updateTransactionStatus(
+                    pendingRecord.id,
+                    TransactionStatus.FAILED,
+                    e.message ?: "Dial error"
+                )
+                Toast.makeText(this@MainActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun launchDefaultTransaction(
+        type: String,
+        amountPesewas: Long,
+        number: String,
+        fallbackSteps: List<Step>
+    ) {
+        val sim = selectedSimSlot()
+        val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            val (dialCode, steps) = app.container.workflowRepository.resolveDefaultTransactionSteps(
+                transactionType = type,
+                amount = ussdAmount,
+                number = number,
+                fallbackSteps = fallbackSteps
+            )
+            checkLimitAndProceed(amountPesewas, type) {
+                checkDuplicateAndConfirm(type, number, amountPesewas, sim, dialCode, steps)
+            }
+        }
+    }
+
+    private fun handleCashIn() {
+        val amountPesewas = validateAmount() ?: return
+        val phone = validateStandardPhone() ?: return
+        val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
+        launchDefaultTransaction("Cash In", amountPesewas, phone, ussdViewModel.getCashInSteps(ussdAmount, phone))
+    }
+
+    private fun handleCashOut() {
+        val amountPesewas = validateAmount() ?: return
+        val phone = validateStandardPhone() ?: return
+        val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
+        launchDefaultTransaction("Cash Out", amountPesewas, phone, ussdViewModel.getCashOutSteps(ussdAmount, phone))
+    }
+
+    private fun handleAirtime() {
+        val amountPesewas = validateAmount() ?: return
+        val phone = validateStandardPhone() ?: return
+        val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
+        launchDefaultTransaction("Airtime", amountPesewas, phone, ussdViewModel.getAirtimeSteps(ussdAmount, phone))
+    }
+
+    private fun handlePayMerchant() {
+        val amountPesewas = validateAmount() ?: return
+        val merchant = validateMerchant() ?: return
+        val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
+        launchDefaultTransaction("Pay Merchant", amountPesewas, merchant, ussdViewModel.getPayMerchantSteps(ussdAmount, merchant))
+    }
+
+    private fun handleCustomUssd() {
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            val customs = app.container.workflowRepository.getCustomWorkflowsOnce()
+            if (customs.isEmpty()) {
+                Toast.makeText(this@MainActivity, getString(R.string.no_custom_ussd_saved), Toast.LENGTH_SHORT).show()
+                startActivity(Intent(this@MainActivity, CustomUssdActivity::class.java))
+                return@launch
+            }
+
+            val names = customs.map { "${it.name} (${it.effectiveUssdCode()})" }.toTypedArray()
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle(R.string.select_custom_ussd)
+                .setItems(names) { _, which ->
+                    val selected = customs[which]
+                    val rawSteps = selected.effectiveStepsString()
+                    val needsPhone = rawSteps.contains("<phoneNumber>", ignoreCase = true) ||
+                        rawSteps.contains("<phone number>", ignoreCase = true)
+                    val needsAmount = rawSteps.contains("<amount>", ignoreCase = true)
+
+                    val amountPesewas = if (needsAmount) {
+                        validateAmount() ?: return@setItems
+                    } else {
+                        InputValidator.parsePesewas(binding.amountEdit.text?.toString().orEmpty()) ?: 0L
+                    }
+
+                    val phone = if (needsPhone) {
+                        validateStandardPhone() ?: return@setItems
+                    } else {
+                        binding.phoneEdit.text?.toString()?.trim().orEmpty()
+                    }
+
+                    val ussdAmount = if (amountPesewas > 0) {
+                        InputValidator.formatForUssdInput(amountPesewas)
+                    } else {
+                        ""
+                    }
+
+                    when (val parsed = UssdStepsParser.resolveForExecution(
+                        selected.effectiveUssdCode(),
+                        rawSteps,
+                        phone,
+                        ussdAmount
+                    )) {
+                        is UssdStepsParser.ParseResult.Error -> {
+                            Toast.makeText(this@MainActivity, parsed.message, Toast.LENGTH_LONG).show()
+                        }
+                        is UssdStepsParser.ParseResult.Success -> {
+                            val sim = selected.sim
+                            checkLimitAndProceed(amountPesewas, "Custom") {
+                                checkDuplicateAndConfirm(
+                                    type = selected.name,
+                                    number = phone,
+                                    amountPesewas = amountPesewas,
+                                    simSlot = sim,
+                                    dialCode = parsed.ussdCode,
+                                    steps = parsed.steps
+                                )
+                            }
+                        }
+                    }
+                }
+                .show()
+        }
+    }
+}

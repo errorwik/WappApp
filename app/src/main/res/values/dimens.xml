@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="wapp_spacing_xs">4dp</dimen>
+    <dimen name="wapp_spacing_sm">8dp</dimen>
+    <dimen name="wapp_spacing_md">16dp</dimen>
+    <dimen name="wapp_spacing_lg">24dp</dimen>
+    <dimen name="wapp_corner_radius">8dp</dimen>
+    <dimen name="wapp_min_touch_target">48dp</dimen>
+    <dimen name="wapp_stroke_width">1dp</dimen>
+</resources>

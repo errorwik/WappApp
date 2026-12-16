@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="@dimen/wapp_spacing_md">
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/contactNameLayout"
+        style="@style/Widget.Wapp.TextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/label_contact_name"
+        app:placeholderText="@string/hint_contact_name">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/contactNameEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textPersonName"
+            android:maxLines="1"
+            android:textColor="@color/wapp_text_primary" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/contactPhoneLayout"
+        style="@style/Widget.Wapp.TextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_sm"
+        android:hint="@string/label_contact_phone"
+        app:placeholderText="@string/hint_phone">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/contactPhoneEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="phone"
+            android:maxLines="1"
+            android:textColor="@color/wapp_text_primary" />
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/contactDescriptionLayout"
+        style="@style/Widget.Wapp.TextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_sm"
+        android:hint="@string/label_contact_description"
+        app:placeholderText="@string/hint_contact_description">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/contactDescriptionEdit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="textCapSentences"
+            android:maxLines="2"
+            android:textColor="@color/wapp_text_primary" />
+    </com.google.android.material.textfield.TextInputLayout>
+</LinearLayout>

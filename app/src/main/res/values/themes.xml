@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Wapp" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/wapp_amber</item>
+        <item name="colorOnPrimary">@color/wapp_text_primary</item>
+        <item name="colorPrimaryContainer">@color/wapp_amber_subtle</item>
+        <item name="colorOnPrimaryContainer">@color/wapp_text_primary</item>
+        <item name="colorSecondary">@color/wapp_amber</item>
+        <item name="colorOnSecondary">@color/wapp_text_primary</item>
+        <item name="colorSurface">@color/wapp_surface</item>
+        <item name="colorOnSurface">@color/wapp_text_primary</item>
+        <item name="colorSurfaceVariant">@color/wapp_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/wapp_text_secondary</item>
+        <item name="colorOutline">@color/wapp_outline</item>
+        <item name="colorError">@color/wapp_status_failed</item>
+        <item name="android:windowBackground">@color/wapp_surface</item>
+        <item name="android:statusBarColor">@color/wapp_surface</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Wapp.Rounded</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Wapp.Rounded</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Wapp.Rounded</item>
+        <item name="materialButtonStyle">@style/Widget.Wapp.Button.Primary</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.Wapp.Button.Outlined</item>
+        <item name="textInputOutlinedStyle">@style/Widget.Wapp.TextInputLayout</item>
+    </style>
+
+    <style name="ShapeAppearance.Wapp.Rounded" parent="ShapeAppearance.Material3.SmallComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/wapp_corner_radius</item>
+    </style>
+
+    <style name="Widget.Wapp.Button.Primary" parent="Widget.Material3.Button">
+        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+        <item name="backgroundTint">@color/wapp_amber</item>
+        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="Widget.Wapp.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+        <item name="strokeColor">@color/wapp_outline</item>
+        <item name="strokeWidth">@dimen/wapp_stroke_width</item>
+        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="Widget.Wapp.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="Widget.Wapp.Button.TextDanger" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="android:textColor">@color/wapp_status_failed</item>
+        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="Widget.Wapp.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">@dimen/wapp_corner_radius</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/wapp_corner_radius</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/wapp_corner_radius</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/wapp_corner_radius</item>
+        <item name="boxStrokeColor">@color/wapp_text_primary</item>
+        <item name="hintTextColor">@color/wapp_text_primary</item>
+        <item name="android:textColorHint">@color/wapp_hint</item>
+    </style>
+</resources>

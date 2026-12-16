@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_history"
+        android:title="@string/menu_history"
+        app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/action_contacts"
+        android:title="@string/menu_contacts"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_account"
+        android:title="@string/menu_account"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_lock_app"
+        android:title="@string/menu_lock_app"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_settings"
+        android:title="@string/menu_settings"
+        app:showAsAction="never" />
+</menu>

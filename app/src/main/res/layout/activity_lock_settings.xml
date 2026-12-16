@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/lock_settings_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wapp_surface"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/topAppBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/wapp_surface"
+        app:navigationContentDescription="@string/content_desc_back"
+        app:navigationIcon="@drawable/ic_arrow_back"
+        app:title="@string/lock_settings_title"
+        app:titleTextColor="@color/wapp_text_primary" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/wapp_divider" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/wapp_spacing_md">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/lock_settings_subtitle"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="14sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/enable_lock_switch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:minHeight="@dimen/wapp_min_touch_target"
+                android:text="@string/switch_enable_lock"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="15sp" />
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/enable_biometric_switch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:minHeight="@dimen/wapp_min_touch_target"
+                android:text="@string/switch_enable_biometric"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="15sp" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/new_passcode_layout"
+                style="@style/Widget.Wapp.TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:hint="@string/label_new_passcode">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/new_passcode_edit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="numberPassword"
+                    android:maxLength="8"
+                    android:maxLines="1"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="16sp" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/confirm_passcode_layout"
+                style="@style/Widget.Wapp.TextInputLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:hint="@string/label_confirm_passcode">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/confirm_passcode_edit"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:inputType="numberPassword"
+                    android:maxLength="8"
+                    android:maxLines="1"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="16sp" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:text="@string/timeout_heading"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <RadioGroup
+                android:id="@+id/timeout_radio_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:orientation="vertical">
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/timeout_1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/wapp_min_touch_target"
+                    android:text="@string/timeout_1_min"
+                    android:textColor="@color/wapp_text_primary"
+                    app:buttonTint="@color/wapp_amber" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/timeout_2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/wapp_min_touch_target"
+                    android:text="@string/timeout_2_min"
+                    android:textColor="@color/wapp_text_primary"
+                    app:buttonTint="@color/wapp_amber" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/timeout_5"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:minHeight="@dimen/wapp_min_touch_target"
+                    android:text="@string/timeout_5_min"
+                    android:textColor="@color/wapp_text_primary"
+                    app:buttonTint="@color/wapp_amber" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/timeout_15"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/wapp_min_touch_target"
+                    android:text="@string/timeout_15_min"
+                    android:textColor="@color/wapp_text_primary"
+                    app:buttonTint="@color/wapp_amber" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/timeout_30"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/wapp_min_touch_target"
+                    android:text="@string/timeout_30_min"
+                    android:textColor="@color/wapp_text_primary"
+                    app:buttonTint="@color/wapp_amber" />
+            </RadioGroup>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/save_lock_settings_button"
+                style="@style/Widget.Wapp.Button.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:text="@string/btn_save_lock_settings" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/test_lock_now_button"
+                style="@style/Widget.Wapp.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:text="@string/btn_test_lock_now" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

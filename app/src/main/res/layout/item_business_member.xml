@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/wapp_spacing_sm"
+    android:background="@drawable/saved_ussd_item_bg"
+    android:orientation="vertical"
+    android:padding="@dimen/wapp_spacing_md">
+
+    <TextView
+        android:id="@+id/member_name_role"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textColor="@color/wapp_text_primary"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/member_email_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:textColor="@color/wapp_text_secondary"
+        android:textSize="13sp" />
+
+    <TextView
+        android:id="@+id/member_permissions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textColor="@color/wapp_text_secondary"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_xs"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/edit_member_button"
+            style="@style/Widget.Wapp.Button.Outlined"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/wapp_spacing_xs"
+            android:text="@string/btn_edit_role" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/remove_member_button"
+            style="@style/Widget.Wapp.Button.TextDanger"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/btn_remove_member" />
+    </LinearLayout>
+</LinearLayout>

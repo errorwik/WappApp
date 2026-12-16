@@ -1,0 +1,649 @@
+# Upgrade Wapp: Ghana Mobile Money USSD automation for Android
+
+## 0. How to work
+
+**Wapp** is my existing Android app (package `com.example.wapp`) that helps a Mobile Money (MoMo) business run and record USSD transactions. My current code is in the appendix. **Extend this code; do not start a new project.** Keep my package name, view IDs, class names and step sequences.
+
+Before changing anything, ask me for the files you need that are not in the appendix: `CustomUssd`, `Step`, `StepType`, the steps parser, the USSD service, `MainActivity`, the other layouts and drawables, the menu, the manifest and the Gradle files.
+
+- Build in the phases in section 12. **Deliver one phase, then stop** and wait for me to confirm it builds and runs.
+- Each phase must compile and pass its tests. Give complete files with their paths. No stubs or "TODO" in delivered features.
+- Do not change package names, schema or architecture decisions from earlier phases without telling me why.
+- If something is impossible or unreliable on Android, say so and propose an alternative. Do not fake it.
+- Never invent credentials, Firebase project IDs, USSD codes or network response texts. Mark values I must supply.
+- Before Phase 1, list your assumptions and questions.
+
+## 1. Values I will supply
+
+- USSD code: `*171#`
+- Network to support first: `[e.g. MTN]`
+- The exact wording of each USSD prompt, success message and failure message, **typed as text** with personal data removed
+- What "Check if number is ported" should do: `[DESCRIBE]`
+- Test phones (model and Android version): `[LIST]`
+
+## 2. Stack
+
+Kotlin, XML layouts with view binding and Material Design 3, MVVM with repositories (keep my Activities and `UssdViewModel`), Hilt, Room, DataStore, Coroutines and Flow, WorkManager, AndroidX Biometric, Android Keystore, Firebase (Authentication, Firestore, App Check), Gradle Kotlin DSL with a version catalog.
+
+Use stable, compatible versions. Minimum SDK 26. The project must work on Firebase's free Spark plan (no Cloud Functions).
+
+## 3. Product rules (these override everything else)
+
+1. **The app never collects, stores or transmits the MoMo PIN.** At the PIN prompt, automation pauses and the user types the PIN into the network's USSD dialog. The app does not read that field.
+2. A transaction is SUCCESS only when the response matches a configured success pattern. Otherwise it is FAILED, CANCELLED or UNKNOWN.
+3. UNKNOWN transactions are never retried automatically.
+4. Save the transaction locally as PENDING before dialling. Only one USSD session may run at a time.
+5. Warn before a likely duplicate (same type, number and amount within 10 minutes).
+6. The user confirms a summary (number, amount, type, SIM) before anything is dialled.
+7. Money is stored as integer pesewas (`Long`). Never use `Float` or `Double`.
+8. No AI features: no assistant, chatbot, recommendations or AI-style interface.
+
+## 4. Accounts, businesses and roles
+
+- Email and password registration with full name, password confirmation and terms acceptance. Email verification is mandatory, with resend (rate limited) and "I've verified" refresh.
+- Login, remember me (keeps the session, never the password), logout and password reset. Handle wrong credentials, disabled accounts, expired sessions and network errors.
+- A verified user either **creates a business** (becomes Administrator) or **accepts an invitation** sent to their email address (becomes Operator).
+- **Administrator:** manages operators and permissions, limits, USSD workflows, settings, reports and backup.
+- **Operator:** performs permitted transactions, sees their own history and receipts, and manages permitted contacts.
+- Users can edit their display name and see their email and verification status. They cannot change their own role.
+- Firestore Security Rules enforce all of this. Hiding buttons is not security.
+
+## 5. App lock
+
+- Lock after inactivity (default 5 minutes, configurable) and on return after the timeout.
+- Unlock with BiometricPrompt, falling back to a **local app passcode** so unlocking works offline. Store only a salted, slow hash. A forgotten passcode requires signing in online again.
+- Back navigation must not bypass the lock. USSD and background events do not reset the timer. If the timer expires during a USSD session, lock when the session ends.
+- Use `FLAG_SECURE` on sensitive screens. Do not collect biometric data or build camera face recognition.
+
+## 6. Transactions
+
+Every transaction starts by dialling `*171#`, then follows these steps (they match `UssdViewModel`):
+
+| Type | Menu choices after `*171#` | Then |
+|---|---|---|
+| Cash In | 3, 1 | phone, repeat phone, amount, PIN (manual) |
+| Cash Out | 2, 1 | phone, repeat phone, amount, PIN (manual) |
+| Airtime | 5, 1, 5 | amount, phone, repeat phone, PIN (manual) |
+| Pay Merchant | 1, 1 | merchant number, repeat number, amount, reference (manual), PIN (manual) |
+
+- Dial with `ACTION_CALL` and `Uri.encode("*171#")`, asking for the `CALL_PHONE` permission first.
+- Each step is sent only after its expected prompt appears.
+- Keep these as the default workflows, stored as editable data because networks change menus.
+- Validate phone numbers (`0XXXXXXXXX` or `+233XXXXXXXXX`) and amounts before dialling. Merchant numbers need their own rule, not the phone rule.
+
+## Custom USSD (upgrade `CustomUssdActivity`)
+
+- Keep create, load for editing, update and delete with confirmation. Keep the fields name, steps, SIM and step-by-step.
+- Keep the `<phoneNumber>` and `<amount>` buttons. The code defaults to `*171#` and can be changed per workflow.
+- Move storage from `SharedPreferences` to Room. Import the existing `customs` list once without losing any entry.
+- Fix: deleting an item while another is being edited leaves `editingIndex` stale, which can overwrite the wrong item or crash. Identify items by a stable ID.
+- Fix: `insertPlaceholder` must handle a backwards text selection.
+- Validate the steps text on save and show which step is wrong.
+- PIN and manual steps store no value. Add a dry-run test that never dials.
+
+## Main screen (edit `activity_main.xml`)
+
+Keep what is there: toolbar, Amount and Phone Number (with contact suggestions), ported checkbox, Clear Form, Cash in, Cash out, Airtime, Custom USSD, Pay Merchant, Create/Edit Custom USSD and the USSD response panel. Other features open from the toolbar menu.
+
+Make it look like an ordinary business app, **not an AI-generated interface**:
+
+- Standard Material 3 components with one theme, one corner radius (8dp) and consistent 8dp spacing.
+- **No images**: no pictures, illustrations, logos or image assets. Use text buttons, including Delete in the saved USSD list.
+- No gradients, glass effects, glowing cards, emoji or decorative animation.
+- Use labelled outlined text fields. The current hints `100` and `0244123456` are dark and look like entered values.
+- Keep amber `#FFB300` for the primary button and accents, with dark text for labels and titles so they are readable on white.
+- Cash in is filled; other actions are outlined.
+- Make the screen scroll on small phones. Move text and colours into resources.
+
+## 7. USSD engine
+
+- Accessibility Service limited to the phone/USSD packages found on the test devices. It ignores every other app.
+- Every session starts from `*171#`. Explicit state machine: idle, dialling, awaiting prompt, responding, awaiting PIN, awaiting result, finished.
+- Respond only when the visible prompt matches the current step. On a mismatch, timeout or lost service, stop and hand control to the user. Never guess or submit twice.
+- Support manual takeover and cancellation at any point. If the app restarts mid-transaction, mark it UNKNOWN.
+- `TelephonyManager.sendUssdRequest` does not handle multi-step menus, so do not rely on it for these flows.
+- Explain the setup for the Accessibility permission, including Android 13+ restricted settings for sideloaded apps, and Google Play policy limits on this use of the service.
+- Multi-SIM: list SIMs, set a default, allow a change before each transaction. Where Android or the manufacturer does not allow selection, say so and use the system chooser.
+
+## 8. Records, contacts and limits
+
+- **History:** ID, type, number, amount, reference, date and time, operator, network, status, response text and sync state. Filter and search. Detail view shows the prompts, selections and final response, never a PIN.
+- **Reconciliation:** an Administrator can resolve UNKNOWN to SUCCESS or FAILED with a note. Keep the original status in the audit log.
+- **Contacts:** add, edit, delete, search, pick during a transaction, and save from a completed one. Fields: name, phone, description, date created.
+- **Limits:** per type, a per-transaction maximum and optional daily, weekly and monthly totals. The Administrator chooses warn or block. Count SUCCESS, PENDING, PROCESSING and UNKNOWN amounts. Use Africa/Accra time. Log every breach. Alert by sound, vibration or both.
+- Limits apply offline. State clearly that totals across several offline devices cannot be exact until they sync.
+
+## 9. Offline and sync
+
+- Room is the source of truth on the device. Registration, login and invitations need internet; a previously signed-in, verified user can work offline behind the app lock.
+- USSD transactions, history, contacts, workflows and settings work offline.
+- WorkManager syncs with unique IDs so retries never duplicate records. Transaction history is append-only apart from valid status changes. For editable records, newer versions are never silently overwritten by older ones.
+- Show each record as saved locally, waiting, synced or failed.
+- Cloud sync is the backup. Also provide restore on a new device, last backup time and a local export.
+
+Firestore layout:
+
+- `users/{uid}`
+- `businesses/{businessId}`
+- `businesses/{businessId}/members/{uid}`
+- `businesses/{businessId}/invites/{email}`
+- `businesses/{businessId}/transactions/{id}`
+- `businesses/{businessId}/contacts/{id}`
+- `businesses/{businessId}/workflows/{id}`
+- `businesses/{businessId}/limits/{id}`
+- `businesses/{businessId}/auditLogs/{id}`
+
+Room entities: User, Business, Membership, Transaction, TransactionResponse, Contact, Workflow, TransactionLimit, AppSettings, AuditLog, BackupRecord. Include `businessId` where records belong to a business. Use indexes and real migrations, never destructive recreation.
+
+## 10. Screens, reports and notifications
+
+**Screens:** launch, register, verify email, login, password reset, business setup or invitation, lock, dashboard, the four transactions, custom workflow list and editor, history, details, contacts, reports, notifications, profile, user management, limits, SIM, lock settings, sync and backup, general settings.
+
+The dashboard is where users start transactions. It is the main screen described above; recent transactions, totals and sync status open from the toolbar menu. Every screen follows the same design rules, with loading, error and empty states.
+
+**Reports:** daily, weekly and monthly, with totals by type and status and operator activity. Filter by date, type, status and operator. Export CSV and PDF.
+
+**Receipts:** reference and true status. An unconfirmed transaction is never shown as successful.
+
+**Notifications:** transaction results, limit warnings, sync results and security events, with no sensitive data on the lock screen.
+
+## 11. Security and testing
+
+- No secrets or Admin SDK keys in the app. No sensitive data in logs or crash reports. Request only necessary permissions. Encrypt sensitive local data with Keystore-backed keys and exclude it from Android auto backup.
+- Unit and integration tests for authentication, roles, lock, validation, limits, state machine, result detection, duplicates, sync, migrations and SIM selection.
+- Test Security Rules with the Firebase Emulator, including attempts to read another business or promote oneself.
+- Use mocked USSD responses. Automated tests never make real transactions.
+
+## 12. Phases
+
+1. **Get my app working:** redesign `activity_main.xml`, fix the Custom USSD bugs, and run all four transactions from `*171#` on a real phone, pausing for the PIN. If automation is unreliable, stop and discuss.
+2. Room, migration of saved workflows, and the engine state machine with mocked tests.
+3. Authentication, businesses, roles, Security Rules and app lock.
+4. SIM selection, contacts, history and receipts.
+5. Limits, the step editor and notifications.
+6. Sync, backup, reports and exports.
+7. Hardening, full tests and guides: Firebase setup (project, app registration, `google-services.json`, authentication, email templates, Firestore, rules, App Check and testing), Android Studio build, signed APK, installation and user guide.
+
+**A phase is done when** it builds from a clean checkout, its tests pass, and you have given me numbered steps to check it on a phone.
+
+## Appendix: my current code
+
+### `activity_main.xml`
+
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/white">
+
+    <!-- Main app content -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <!-- Top App Bar -->
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/topAppBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:backgroundTint="@android:color/transparent"
+            app:title="Wapp App"
+            app:titleCentered="true"
+            app:titleTextColor="#FFB300"
+            app:menu="@menu/menu_top_app_bar" />
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp" />
+
+        <!-- Amount and Phone row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <!-- Amount -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Amount"
+                    android:textStyle="bold"
+                    android:textColor="#FFB300"
+                    android:textSize="22sp"
+                    android:gravity="center" />
+
+                <EditText
+                    android:id="@+id/amount_edit"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:background="@null"
+                    android:gravity="center"
+                    android:hint="100"
+                    android:inputType="numberDecimal"
+                    android:textColor="#212121"
+                    android:textColorHint="#212121"
+                    android:textSize="28sp"
+                    android:padding="12dp" />
+            </LinearLayout>
+
+            <Space
+                android:layout_width="16dp"
+                android:layout_height="match_parent" />
+
+            <!-- Phone -->
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="2"
+                android:orientation="vertical"
+                android:gravity="center_horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Phone Number"
+                    android:textStyle="bold"
+                    android:textColor="#FFB300"
+                    android:textSize="22sp"
+                    android:gravity="center" />
+
+                <AutoCompleteTextView
+                    android:id="@+id/phone_edit"
+                    android:layout_width="match_parent"
+                    android:layout_height="64dp"
+                    android:background="@null"
+                    android:completionThreshold="5"
+                    android:gravity="center"
+                    android:hint="0244123456"
+                    android:inputType="phone"
+                    android:singleLine="true"
+                    android:textColor="#212121"
+                    android:textColorHint="#212121"
+                    android:textSize="28sp"
+                    android:padding="12dp"
+                    android:popupBackground="@drawable/dropdown_background" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="24dp" />
+
+        <!-- Ported checkbox + clear -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center">
+
+                <CheckBox
+                    android:id="@+id/ported_check"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:buttonTint="#FFB300" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Check if number is ported"
+                    android:textColor="#212121"
+                    android:textSize="16sp"
+                    android:layout_marginStart="8dp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clear_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="Clear Form"
+                android:textColor="#212121"
+                android:textSize="12sp"
+                app:cornerRadius="20dp"
+                app:backgroundTint="#FBE9A9" />
+        </LinearLayout>
+
+        <!-- Spacer -->
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <!-- Action Buttons -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:weightSum="2">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cash_in_button"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Cash in"
+                android:textColor="#212121"
+                app:cornerRadius="50dp"
+                app:backgroundTint="#FFB300"
+                android:layout_marginEnd="8dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cash_out_button"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Cash out"
+                android:textColor="#212121"
+                app:cornerRadius="50dp"
+                app:backgroundTint="#FBE9A9"
+                android:layout_marginStart="8dp" />
+        </LinearLayout>
+
+        <Space android:layout_width="match_parent" android:layout_height="24dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/airtime_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Airtime"
+            android:textColor="#212121"
+            app:cornerRadius="20dp"
+            app:backgroundTint="#FBE9A9" />
+
+        <Space android:layout_width="match_parent" android:layout_height="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/custom_ussd_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Custom USSD"
+            android:textColor="#212121"
+            app:cornerRadius="20dp"
+            app:backgroundTint="#FBE9A9" />
+
+        <Space android:layout_width="match_parent" android:layout_height="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pay_merchant_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Pay Merchant"
+            android:textColor="#212121"
+            app:cornerRadius="20dp"
+            app:backgroundTint="#FBE9A9" />
+
+        <Space android:layout_width="match_parent" android:layout_height="12dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/create_custom_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Create/Edit Custom USSD"
+            android:textColor="#212121"
+            app:cornerRadius="20dp"
+            app:backgroundTint="#FBE9A9" />
+    </LinearLayout>
+
+    <!-- Professional Bottom USSD Overlay -->
+    <LinearLayout
+        android:id="@+id/ussd_response_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="@drawable/ussd_bottom_bg"
+        android:padding="16dp"
+        android:layout_gravity="bottom"
+        android:layout_margin="16dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/ussd_response_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="USSD Response will appear here"
+            android:textColor="#ffff"
+            android:textSize="18sp"
+            android:gravity="center"
+            android:padding="16dp" />
+
+        <Button
+            android:id="@+id/ussd_ok_button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="OK"
+            android:textColor="#212121"
+            android:backgroundTint="#FFB300"
+            android:padding="12dp"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            app:cornerRadius="16dp" />
+    </LinearLayout>
+
+</FrameLayout>
+```
+
+### `CustomUssdActivity.kt`
+
+```kotlin
+package com.example.wapp
+
+import android.content.Context
+import android.os.Bundle
+import android.widget.ImageView
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import com.example.wapp.databinding.ActivityCustomUssdBinding
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+
+class CustomUssdActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityCustomUssdBinding
+    private val gson = Gson()
+    private var customs: MutableList<CustomUssd> = mutableListOf()
+    private var editingIndex: Int? = null  // track if editing
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityCustomUssdBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        binding.saveButton.setOnClickListener { saveCustomUssd() }
+
+        // Insert placeholders
+        binding.phoneNumberBtn.setOnClickListener {
+            insertPlaceholder("<phoneNumber>")
+        }
+        binding.amountBtn.setOnClickListener {
+            insertPlaceholder("<amount>")
+        }
+
+        // Show saved USSDs
+        loadSavedUssds()
+    }
+
+    private fun insertPlaceholder(text: String) {
+        val edit = binding.stepsEdit
+        val start = edit.selectionStart.coerceAtLeast(0)
+        val end = edit.selectionEnd.coerceAtLeast(0)
+        edit.text.replace(start, end, text)
+    }
+
+    private fun saveCustomUssd() {
+        val name = binding.nameEdit.text.toString().trim()
+        val sim = binding.simEdit.text.toString().toIntOrNull() ?: 0
+        val stepsString = binding.stepsEdit.text.toString().trim()
+        val isStepByStep = binding.stepByStepCheck.isChecked
+
+        if (name.isEmpty() || stepsString.isEmpty()) {
+            Toast.makeText(this, "Please enter a name and steps", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val customUssd = CustomUssd(name, stepsString, sim, isStepByStep)
+
+        val prefs = getSharedPreferences("customs", Context.MODE_PRIVATE)
+        val listType = object : TypeToken<MutableList<CustomUssd>>() {}.type
+        customs = gson.fromJson(prefs.getString("list", "[]"), listType) ?: mutableListOf()
+
+        if (editingIndex != null) {
+            // update existing
+            customs[editingIndex!!] = customUssd
+            editingIndex = null
+            binding.saveButton.text = "Save USSD" // reset button text
+            Toast.makeText(this, "USSD updated", Toast.LENGTH_SHORT).show()
+        } else {
+            // add new
+            customs.add(customUssd)
+            Toast.makeText(this, "Custom USSD saved", Toast.LENGTH_SHORT).show()
+        }
+
+        prefs.edit().putString("list", gson.toJson(customs)).apply()
+
+        clearForm()
+        loadSavedUssds()
+    }
+
+    private fun loadSavedUssds() {
+        val prefs = getSharedPreferences("customs", Context.MODE_PRIVATE)
+        val listType = object : TypeToken<MutableList<CustomUssd>>() {}.type
+        customs = gson.fromJson(prefs.getString("list", "[]"), listType) ?: mutableListOf()
+
+        binding.savedUssdList.removeAllViews()
+        for ((index, item) in customs.withIndex()) {
+            val itemView = layoutInflater.inflate(R.layout.item_saved_ussd, binding.savedUssdList, false)
+
+            val title = itemView.findViewById<TextView>(R.id.item_title)
+            val steps = itemView.findViewById<TextView>(R.id.item_steps)
+            val deleteBtn = itemView.findViewById<ImageView>(R.id.delete_button)
+
+            title.text = item.name
+            steps.text = item.stepsString
+
+            // Click → load into form for editing
+            itemView.setOnClickListener {
+                binding.nameEdit.setText(item.name)
+                binding.stepsEdit.setText(item.stepsString)
+                binding.simEdit.setText(item.sim.toString())
+                binding.stepByStepCheck.isChecked = item.isStepByStep
+                editingIndex = index
+                binding.saveButton.text = "Update USSD"
+                Toast.makeText(this, "Loaded for editing", Toast.LENGTH_SHORT).show()
+            }
+
+            // Delete button
+            deleteBtn.setOnClickListener {
+                AlertDialog.Builder(this)
+                    .setTitle("Delete USSD")
+                    .setMessage("Are you sure you want to delete '${item.name}'?")
+                    .setPositiveButton("Delete") { _, _ ->
+                        customs.removeAt(index)
+                        prefs.edit().putString("list", gson.toJson(customs)).apply()
+                        loadSavedUssds()
+                        Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+
+            binding.savedUssdList.addView(itemView)
+        }
+    }
+
+    private fun clearForm() {
+        binding.nameEdit.text.clear()
+        binding.stepsEdit.text.clear()
+        binding.simEdit.text.clear()
+        binding.stepByStepCheck.isChecked = false
+    }
+}
+```
+
+### `UssdViewModel.kt`
+
+```kotlin
+package com.example.wapp
+
+import androidx.lifecycle.LiveData
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.ViewModel
+
+class UssdViewModel : ViewModel() {
+
+    private val _ussdResponse = MutableLiveData<String>()
+    val ussdResponse: LiveData<String> get() = _ussdResponse
+
+    fun postResponse(response: String) {
+        _ussdResponse.postValue(response)
+    }
+
+    fun getCashInSteps(amount: String, phone: String): List<Step> {
+        return listOf(
+            Step(StepType.AUTO, "3"),
+            Step(StepType.AUTO, "1"),
+            Step(StepType.AUTO, phone),
+            Step(StepType.AUTO, phone),
+            Step(StepType.AUTO, amount),
+            Step(StepType.MANUAL)
+        )
+    }
+
+    fun getCashOutSteps(amount: String, phone: String): List<Step> {
+        return listOf(
+            Step(StepType.AUTO, "2"),
+            Step(StepType.AUTO, "1"),
+            Step(StepType.AUTO, phone),
+            Step(StepType.AUTO, phone),
+            Step(StepType.AUTO, amount),
+            Step(StepType.MANUAL)
+        )
+    }
+
+    fun getAirtimeSteps(amount: String, phone: String): List<Step> {
+        return listOf(
+            Step(StepType.AUTO, "5"),
+            Step(StepType.AUTO, "1"),
+            Step(StepType.AUTO, "5"),
+            Step(StepType.AUTO, amount),
+            Step(StepType.AUTO, phone),
+            Step(StepType.AUTO, phone),
+            Step(StepType.MANUAL)
+        )
+    }
+
+    fun getPayMerchantSteps(amount: String, phone: String): List<Step> {
+        return listOf(
+            Step(StepType.AUTO, "1"),
+            Step(StepType.AUTO, "1"),
+            Step(StepType.AUTO, phone),
+            Step(StepType.AUTO, phone),
+            Step(StepType.AUTO, amount),
+            Step(StepType.MANUAL),
+            Step(StepType.MANUAL)
+        )
+    }
+}
+```

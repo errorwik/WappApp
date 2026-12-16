@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile and active business pointer (no role fields).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address from Firebase Auth."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Display name shown in profile and business member lists."
+        },
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Whether the account email is verified."
+        },
+        "activeBusinessId": {
+          "type": "string",
+          "description": "Optional currently selected business ID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["uid", "email", "fullName", "emailVerified", "createdAt", "updatedAt"]
+    },
+    "UserMembershipSummary": {
+      "title": "UserMembershipSummary",
+      "description": "User-scoped index entry referencing a business the user belongs to.",
+      "type": "object",
+      "properties": {
+        "businessId": {
+          "type": "string",
+          "description": "Target business ID."
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Display name of the business."
+        },
+        "uid": {
+          "type": "string",
+          "description": "Member user UID."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "OPERATOR"],
+          "description": "Mirrored role verified atomically against the business member document."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["businessId", "businessName", "uid", "role", "createdAt", "updatedAt"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Multi-tenant business workspace owned by an Admin and shared with Operators.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Business name."
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Immutable UID of the Admin who created the business."
+        },
+        "adminUids": {
+          "type": "array",
+          "description": "Bounded list of Admin UIDs authorized to manage this business."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["name", "ownerUid", "adminUids", "createdAt", "updatedAt"]
+    },
+    "BusinessMember": {
+      "title": "BusinessMember",
+      "description": "Authoritative RBAC membership record for a business user.",
+      "type": "object",
+      "properties": {
+        "businessId": {
+          "type": "string",
+          "description": "Parent business ID."
+        },
+        "uid": {
+          "type": "string",
+          "description": "Member Firebase Auth UID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Member email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Member display name."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "OPERATOR"],
+          "description": "Member role."
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Boolean permission map (canRunTransactions, canEditCustomUssd, canViewHistory, canManageSettings)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the member is active."
+        },
+        "adminUids": {
+          "type": "array",
+          "description": "Denormalized bounded list of business Admin UIDs."
+        },
+        "inviteId": {
+          "type": "string",
+          "description": "Optional invitation ID used to join."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["businessId", "uid", "email", "displayName", "role", "permissions", "active", "adminUids", "createdAt", "updatedAt"]
+    },
+    "BusinessInvite": {
+      "title": "BusinessInvite",
+      "description": "Invitation sent by a Business Admin to an Operator email address.",
+      "type": "object",
+      "properties": {
+        "businessId": {
+          "type": "string",
+          "description": "Target business ID."
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Business name displayed on the invite."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Lowercase trimmed recipient email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["OPERATOR"],
+          "description": "Granted initial role."
+        },
+        "permissions": {
+          "type": "object",
+          "description": "Boolean permission map assigned to the invited Operator."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "REVOKED"],
+          "description": "Lifecycle state of the invitation."
+        },
+        "invitedByUid": {
+          "type": "string",
+          "description": "UID of the Admin who created the invite."
+        },
+        "adminUids": {
+          "type": "array",
+          "description": "Denormalized bounded list of business Admin UIDs."
+        },
+        "acceptedByUid": {
+          "type": "string",
+          "description": "Optional UID of the user who accepted the invite."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["businessId", "businessName", "email", "role", "permissions", "status", "invitedByUid", "adminUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile documents."
+    },
+    "/users/{userId}/memberships/{businessId}": {
+      "schema": { "$ref": "#/entities/UserMembershipSummary" },
+      "description": "User's joined business summaries validated against authoritative business member documents."
+    },
+    "/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "Business workspace metadata and admin UID list."
+    },
+    "/businesses/{businessId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/BusinessMember" },
+      "description": "Authoritative business role and permission documents."
+    },
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/BusinessInvite" },
+      "description": "Email-targeted business operator invitations."
+    }
+  }
+}

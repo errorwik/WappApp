@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wapp_amber">#FFB300</color>
+    <color name="wapp_amber_dark">#E09E00</color>
+    <color name="wapp_amber_subtle">#FFF8E1</color>
+
+    <color name="wapp_text_primary">#212121</color>
+    <color name="wapp_text_secondary">#5F6368</color>
+    <color name="wapp_hint">#757575</color>
+
+    <color name="wapp_surface">#FFFFFF</color>
+    <color name="wapp_surface_variant">#F5F5F5</color>
+    <color name="wapp_outline">#BDBDBD</color>
+    <color name="wapp_divider">#E0E0E0</color>
+
+    <color name="wapp_panel_bg">#212121</color>
+    <color name="wapp_panel_text">#FFFFFF</color>
+
+    <color name="wapp_status_success">#1B5E20</color>
+    <color name="wapp_status_failed">#B71C1C</color>
+    <color name="wapp_status_pending">#E65100</color>
+    <color name="wapp_status_unknown">#424242</color>
+
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="background_light">#FFF5F5F5</color>
+    <color name="red">#FFB71C1C</color>
+</resources>

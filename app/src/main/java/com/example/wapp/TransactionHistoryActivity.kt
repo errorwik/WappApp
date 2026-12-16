@@ -1,0 +1,244 @@
+package com.example.wapp
+
+import android.content.Intent
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SearchView
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.example.wapp.data.remote.BusinessRole
+import com.example.wapp.data.repository.TransactionRepository.DateRangeFilter
+import com.example.wapp.data.repository.TransactionRepository.StatusFilter
+import com.example.wapp.data.repository.TransactionRepository.Companion.computeSummary
+import com.example.wapp.data.repository.TransactionRepository.Companion.filterTransactions
+import com.example.wapp.databinding.ActivityTransactionHistoryBinding
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+class TransactionHistoryActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityTransactionHistoryBinding
+    private lateinit var app: WappApplication
+    private val adapter = TransactionAdapter { record ->
+        val intent = Intent(this, TransactionDetailActivity::class.java).apply {
+            putExtra(TransactionDetailActivity.EXTRA_TRANSACTION_ID, record.id)
+        }
+        startActivity(intent)
+    }
+
+    private var allTransactions: List<TransactionRecord> = emptyList()
+    private var currentStatusFilter = StatusFilter.ALL
+    private var currentDateFilter = DateRangeFilter.ALL_TIME
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        window.setFlags(
+            WindowManager.LayoutParams.FLAG_SECURE,
+            WindowManager.LayoutParams.FLAG_SECURE
+        )
+        super.onCreate(savedInstanceState)
+        binding = ActivityTransactionHistoryBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        app = application as WappApplication
+
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
+        binding.topAppBar.setNavigationOnClickListener { finish() }
+        updateMenuVisibilityForRole()
+        binding.topAppBar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.action_clear_history) {
+                val session = app.container.sessionPrefs.getCachedSession()
+                if (session != null && session.role != BusinessRole.ADMIN) {
+                    Toast.makeText(
+                        this,
+                        getString(R.string.clear_history_admin_only),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    confirmClearHistory()
+                }
+                true
+            } else {
+                false
+            }
+        }
+
+        binding.transactionRecyclerView.layoutManager = LinearLayoutManager(this)
+        binding.transactionRecyclerView.adapter = adapter
+
+        setupFilters()
+        observeTransactions()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updateMenuVisibilityForRole()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        app.container.appLockManager.recordUserInteraction()
+        return super.dispatchTouchEvent(ev)
+    }
+
+    private fun updateMenuVisibilityForRole() {
+        val session = app.container.sessionPrefs.getCachedSession()
+        val isAdmin = session == null || session.role == BusinessRole.ADMIN
+        binding.topAppBar.menu.findItem(R.id.action_clear_history)?.isVisible = isAdmin
+    }
+
+    private fun setupFilters() {
+        binding.searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(query: String?): Boolean {
+                applyFilters()
+                return true
+            }
+
+            override fun onQueryTextChange(newText: String?): Boolean {
+                applyFilters()
+                return true
+            }
+        })
+
+        binding.statusFilterGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            val checkedId = checkedIds.firstOrNull() ?: R.id.chipStatusAll
+            currentStatusFilter = when (checkedId) {
+                R.id.chipStatusSuccess -> StatusFilter.SUCCESS
+                R.id.chipStatusFailed -> StatusFilter.FAILED
+                R.id.chipStatusPending -> StatusFilter.PENDING_OR_UNKNOWN
+                else -> StatusFilter.ALL
+            }
+            applyFilters()
+        }
+
+        binding.dateFilterGroup.setOnCheckedStateChangeListener { _, checkedIds ->
+            val checkedId = checkedIds.firstOrNull() ?: R.id.chipDateAll
+            currentDateFilter = when (checkedId) {
+                R.id.chipDateToday -> DateRangeFilter.TODAY
+                R.id.chipDate7d -> DateRangeFilter.LAST_7_DAYS
+                R.id.chipDate30d -> DateRangeFilter.LAST_30_DAYS
+                else -> DateRangeFilter.ALL_TIME
+            }
+            applyFilters()
+        }
+    }
+
+    private fun observeTransactions() {
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.container.transactionRepository.observeTransactions().collect { records ->
+                    allTransactions = records
+                    applyFilters()
+                }
+            }
+        }
+    }
+
+    private fun applyFilters() {
+        val query = binding.searchView.query?.toString().orEmpty()
+        val filtered = filterTransactions(
+            records = allTransactions,
+            query = query,
+            statusFilter = currentStatusFilter,
+            dateFilter = currentDateFilter
+        )
+        val summary = computeSummary(filtered)
+        binding.historySummaryText.text = getString(
+            R.string.history_summary_format,
+            summary.totalCount,
+            InputValidator.formatPesewas(summary.totalSuccessPesewas)
+        )
+
+        adapter.submitList(filtered)
+        binding.emptyStateLayout.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        binding.transactionRecyclerView.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    private fun confirmClearHistory() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clear_history_title)
+            .setMessage(R.string.clear_history_message)
+            .setPositiveButton(R.string.yes) { _, _ ->
+                lifecycleScope.launch {
+                    app.container.transactionRepository.clearAll()
+                }
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private class TransactionAdapter(
+        private val onItemClick: (TransactionRecord) -> Unit
+    ) : RecyclerView.Adapter<TransactionAdapter.TxViewHolder>() {
+
+        private var items: List<TransactionRecord> = emptyList()
+        private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+
+        fun submitList(newItems: List<TransactionRecord>) {
+            items = newItems
+            notifyDataSetChanged()
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TxViewHolder {
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_transaction, parent, false)
+            return TxViewHolder(view)
+        }
+
+        override fun onBindViewHolder(holder: TxViewHolder, position: Int) {
+            val item = items[position]
+            holder.description.text = item.description
+            holder.status.text = item.status.name
+            holder.timestamp.text = "${dateFormat.format(Date(item.timestampMillis))} · SIM ${item.simSlot + 1}"
+
+            val ctx = holder.itemView.context
+            val statusColor = when (item.status) {
+                TransactionStatus.SUCCESS -> R.color.wapp_status_success
+                TransactionStatus.FAILED, TransactionStatus.CANCELLED -> R.color.wapp_status_failed
+                TransactionStatus.PENDING, TransactionStatus.PROCESSING -> R.color.wapp_status_pending
+                TransactionStatus.UNKNOWN -> R.color.wapp_status_unknown
+            }
+            holder.status.setTextColor(ContextCompat.getColor(ctx, statusColor))
+
+            if (item.responseText.isNotBlank()) {
+                holder.response.text = item.responseText
+                holder.response.visibility = View.VISIBLE
+            } else {
+                holder.response.visibility = View.GONE
+            }
+
+            holder.itemView.setOnClickListener { onItemClick(item) }
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        class TxViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+            val description: TextView = view.findViewById(R.id.tx_description)
+            val status: TextView = view.findViewById(R.id.tx_status)
+            val timestamp: TextView = view.findViewById(R.id.tx_timestamp)
+            val response: TextView = view.findViewById(R.id.tx_response)
+        }
+    }
+}
