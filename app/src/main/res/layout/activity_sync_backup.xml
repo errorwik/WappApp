@@ -4,24 +4,18 @@
     android:id="@+id/sync_backup_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/wapp_surface"
+    android:background="@color/wapp_canvas"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/topAppBar"
+        style="@style/Widget.Wapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/wapp_surface"
         app:navigationContentDescription="@string/content_desc_back"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/sync_backup_title"
-        app:titleTextColor="@color/wapp_text_primary" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/wapp_divider" />
+        app:title="@string/sync_backup_title" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -48,15 +42,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_md"
                 android:text="@string/sync_status_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_xs"
-                android:background="@drawable/saved_ussd_item_bg"
+                android:background="@drawable/card_large_surface_bg"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_md">
 
@@ -64,15 +56,16 @@
                     android:id="@+id/sync_workspace_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/plus_jakarta_sans"
                     android:textColor="@color/wapp_text_primary"
-                    android:textSize="14sp"
+                    android:textSize="15sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/sync_pending_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:layout_marginTop="4dp"
                     android:textColor="@color/wapp_text_secondary"
                     android:textSize="13sp" />
 
@@ -81,6 +74,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:background="@drawable/badge_pill_bg"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp"
                     android:textColor="@color/wapp_text_primary"
                     android:textSize="13sp"
                     android:visibility="gone" />
@@ -91,7 +87,9 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:text="@string/btn_sync_now" />
+                    android:text="@string/btn_sync_now"
+                    app:icon="@drawable/ic_cloud_sync"
+                    app:iconGravity="textStart" />
             </LinearLayout>
 
             <!-- Local JSON Backup & Restore -->
@@ -100,9 +98,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/backup_section_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <TextView
                 android:layout_width="match_parent"
@@ -125,7 +121,9 @@
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="@dimen/wapp_spacing_xs"
                     android:layout_weight="1"
-                    android:text="@string/btn_export_json_backup" />
+                    android:text="@string/btn_export_json_backup"
+                    app:icon="@drawable/ic_download"
+                    app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/share_json_backup_button"
@@ -134,16 +132,20 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="@dimen/wapp_spacing_xs"
                     android:layout_weight="1"
-                    android:text="@string/btn_share_json_backup" />
+                    android:text="@string/btn_share_json_backup"
+                    app:icon="@drawable/ic_share"
+                    app:iconGravity="textStart" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/restore_json_backup_button"
-                style="@style/Widget.Wapp.Button.Outlined"
+                style="@style/Widget.Wapp.Button.Tonal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_xs"
-                android:text="@string/btn_restore_json_backup" />
+                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:text="@string/btn_restore_json_backup"
+                app:icon="@drawable/ic_upload_restore"
+                app:iconGravity="textStart" />
 
             <!-- Backup & Sync History -->
             <TextView
@@ -151,9 +153,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/backup_history_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <TextView
                 android:id="@+id/empty_backup_history_text"
@@ -177,9 +177,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/sync_audit_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <TextView
                 android:id="@+id/empty_audit_logs_text"

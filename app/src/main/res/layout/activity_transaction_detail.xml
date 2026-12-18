@@ -3,24 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/wapp_surface"
+    android:background="@color/wapp_canvas"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/topAppBar"
+        style="@style/Widget.Wapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/wapp_surface"
         app:navigationContentDescription="@string/content_desc_back"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/tx_detail_title"
-        app:titleTextColor="@color/wapp_text_primary" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/wapp_divider" />
+        app:title="@string/tx_detail_title" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -34,13 +28,13 @@
             android:orientation="vertical"
             android:padding="@dimen/wapp_spacing_md">
 
-            <!-- Receipt Summary Card -->
+            <!-- Google Pay Style Receipt Hero Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/saved_ussd_item_bg"
+                android:background="@drawable/card_large_surface_bg"
                 android:orientation="vertical"
-                android:padding="@dimen/wapp_spacing_md">
+                android:padding="@dimen/wapp_spacing_lg">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -53,6 +47,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
+                        android:fontFamily="@font/plus_jakarta_sans"
                         android:textColor="@color/wapp_text_primary"
                         android:textSize="18sp"
                         android:textStyle="bold" />
@@ -61,7 +56,11 @@
                         android:id="@+id/detailStatusBadge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:textSize="14sp"
+                        android:background="@drawable/badge_pill_bg"
+                        android:fontFamily="@font/plus_jakarta_sans"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="5dp"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -69,15 +68,14 @@
                     android:id="@+id/detailAmountText"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
-                    android:textColor="@color/wapp_text_primary"
-                    android:textSize="24sp"
-                    android:textStyle="bold" />
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:textAppearance="@style/TextAppearance.Wapp.Display"
+                    android:textSize="28sp" />
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginVertical="@dimen/wapp_spacing_sm"
+                    android:layout_marginVertical="@dimen/wapp_spacing_md"
                     android:background="@color/wapp_divider" />
 
                 <TextView
@@ -91,7 +89,7 @@
                     android:id="@+id/detailReceiptIdText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:layout_marginTop="6dp"
                     android:textColor="@color/wapp_text_secondary"
                     android:textSize="13sp" />
 
@@ -99,15 +97,17 @@
                     android:id="@+id/detailNumberText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="@font/plus_jakarta_sans"
                     android:textColor="@color/wapp_text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/detailSimText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:layout_marginTop="6dp"
                     android:textColor="@color/wapp_text_secondary"
                     android:textSize="13sp" />
 
@@ -115,7 +115,7 @@
                     android:id="@+id/detailDateText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:layout_marginTop="6dp"
                     android:textColor="@color/wapp_text_secondary"
                     android:textSize="13sp" />
 
@@ -123,7 +123,7 @@
                     android:id="@+id/detailOperatorText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:layout_marginTop="6dp"
                     android:textColor="@color/wapp_text_secondary"
                     android:textSize="13sp" />
 
@@ -131,7 +131,10 @@
                     android:id="@+id/detailNetworkRefText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:layout_marginTop="8dp"
+                    android:background="@drawable/badge_pill_bg"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp"
                     android:textColor="@color/wapp_text_primary"
                     android:textSize="13sp"
                     android:textStyle="bold"
@@ -142,7 +145,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
@@ -153,7 +156,9 @@
                     android:layout_marginEnd="@dimen/wapp_spacing_xs"
                     android:layout_weight="1"
                     android:text="@string/btn_share_text_receipt"
-                    android:textSize="13sp" />
+                    android:textSize="13sp"
+                    app:icon="@drawable/ic_share"
+                    app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/sharePdfReceiptButton"
@@ -163,7 +168,9 @@
                     android:layout_marginStart="@dimen/wapp_spacing_xs"
                     android:layout_weight="1"
                     android:text="@string/btn_share_pdf_receipt"
-                    android:textSize="13sp" />
+                    android:textSize="13sp"
+                    app:icon="@drawable/ic_download"
+                    app:iconGravity="textStart" />
             </LinearLayout>
 
             <!-- Manual Resolution Controls (for PENDING/PROCESSING/UNKNOWN) -->
@@ -172,7 +179,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_md"
-                android:background="@drawable/saved_ussd_item_bg"
+                android:background="@drawable/card_hero_amber_bg"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_md"
                 android:visibility="gone">
@@ -181,9 +188,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/manual_resolve_heading"
-                    android:textColor="@color/wapp_text_primary"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
+                    android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -219,11 +224,9 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/receipt_section_response"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <TextView
                 android:id="@+id/detailResponseText"
@@ -231,6 +234,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_xs"
                 android:background="@drawable/saved_ussd_item_bg"
+                android:lineSpacingExtra="3dp"
                 android:padding="@dimen/wapp_spacing_md"
                 android:textColor="@color/wapp_text_secondary"
                 android:textSize="14sp" />
@@ -239,11 +243,9 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/receipt_section_audit"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <TextView
                 android:id="@+id/emptyStepsText"

@@ -4,24 +4,18 @@
     android:id="@+id/main_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/wapp_surface"
+    android:background="@color/wapp_canvas"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/topAppBar"
+        style="@style/Widget.Wapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/wapp_surface"
         app:menu="@menu/menu_top_app_bar"
         app:title="@string/main_toolbar_title"
-        app:titleCentered="false"
-        app:titleTextColor="@color/wapp_text_primary" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/wapp_divider" />
+        app:titleCentered="false" />
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -39,216 +33,264 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="@dimen/wapp_spacing_md">
+                android:paddingHorizontal="@dimen/wapp_spacing_md"
+                android:paddingTop="@dimen/wapp_spacing_xs"
+                android:paddingBottom="@dimen/wapp_spacing_md">
 
-                <!-- Amount -->
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/amount_input_layout"
-                    style="@style/Widget.Wapp.TextInputLayout"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="@string/label_amount"
-                    app:placeholderText="@string/hint_amount">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/amount_edit"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="numberDecimal"
-                        android:maxLines="1"
-                        android:textColor="@color/wapp_text_primary"
-                        android:textSize="18sp" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <!-- Phone / Merchant Number -->
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/phone_input_layout"
-                    style="@style/Widget.Wapp.TextInputLayout"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:hint="@string/label_phone"
-                    app:placeholderText="@string/hint_phone">
-
-                    <com.google.android.material.textfield.MaterialAutoCompleteTextView
-                        android:id="@+id/phone_edit"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:completionThreshold="1"
-                        android:inputType="textNoSuggestions"
-                        android:maxLines="1"
-                        android:paddingHorizontal="@dimen/wapp_spacing_md"
-                        android:paddingVertical="14dp"
-                        android:popupBackground="@drawable/dropdown_background"
-                        android:textColor="@color/wapp_text_primary"
-                        android:textSize="18sp" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <!-- Quick Contacts Picker & Save -->
+                <!-- Elevated Transaction Entry Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_xs"
-                    android:orientation="horizontal">
+                    android:background="@drawable/card_large_surface_bg"
+                    android:orientation="vertical"
+                    android:padding="@dimen/wapp_spacing_md">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/pick_contact_button"
-                        style="@style/Widget.Wapp.Button.Outlined"
-                        android:layout_width="0dp"
+                    <!-- Amount -->
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/amount_input_layout"
+                        style="@style/Widget.Wapp.TextInputLayout"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="@dimen/wapp_spacing_xs"
-                        android:layout_weight="1"
-                        android:text="@string/btn_contacts"
-                        android:textSize="13sp" />
+                        android:hint="@string/label_amount"
+                        app:placeholderText="@string/hint_amount">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/save_contact_button"
-                        style="@style/Widget.Wapp.Button.Outlined"
-                        android:layout_width="0dp"
+                        <com.google.android.material.textfield.TextInputEditText
+                            android:id="@+id/amount_edit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="@font/plus_jakarta_sans"
+                            android:inputType="numberDecimal"
+                            android:maxLines="1"
+                            android:textColor="@color/wapp_text_primary"
+                            android:textSize="20sp"
+                            android:textStyle="bold" />
+                    </com.google.android.material.textfield.TextInputLayout>
+
+                    <!-- Phone / Merchant Number -->
+                    <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/phone_input_layout"
+                        style="@style/Widget.Wapp.TextInputLayout"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/wapp_spacing_xs"
-                        android:layout_weight="1"
-                        android:text="@string/btn_save_contact_inline"
-                        android:textSize="13sp" />
-                </LinearLayout>
+                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:hint="@string/label_phone"
+                        app:placeholderText="@string/hint_phone">
 
-                <!-- SIM Slot Selector -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                        <com.google.android.material.textfield.MaterialAutoCompleteTextView
+                            android:id="@+id/phone_edit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:completionThreshold="1"
+                            android:inputType="textNoSuggestions"
+                            android:maxLines="1"
+                            android:paddingHorizontal="@dimen/wapp_spacing_md"
+                            android:paddingVertical="14dp"
+                            android:popupBackground="@drawable/dropdown_background"
+                            android:textColor="@color/wapp_text_primary"
+                            android:textSize="17sp" />
+                    </com.google.android.material.textfield.TextInputLayout>
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <!-- Quick Contacts Picker & Save -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="@dimen/wapp_spacing_sm"
-                        android:text="@string/label_sim_slot"
-                        android:textColor="@color/wapp_text_primary"
-                        android:textSize="14sp"
-                        android:textStyle="bold" />
-
-                    <RadioGroup
-                        android:id="@+id/sim_radio_group"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
+                        android:layout_marginTop="@dimen/wapp_spacing_sm"
                         android:orientation="horizontal">
 
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/sim_0_radio"
-                            android:layout_width="wrap_content"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/pick_contact_button"
+                            style="@style/Widget.Wapp.Button.CompactOutlined"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:minHeight="@dimen/wapp_min_touch_target"
-                            android:checked="true"
-                            android:text="@string/sim_slot_1"
-                            android:textColor="@color/wapp_text_primary"
-                            app:buttonTint="@color/wapp_amber" />
+                            android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                            android:layout_weight="1"
+                            android:text="@string/btn_contacts"
+                            app:icon="@drawable/ic_contacts"
+                            app:iconGravity="textStart" />
 
-                        <com.google.android.material.radiobutton.MaterialRadioButton
-                            android:id="@+id/sim_1_radio"
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/save_contact_button"
+                            style="@style/Widget.Wapp.Button.CompactOutlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/wapp_spacing_xs"
+                            android:layout_weight="1"
+                            android:text="@string/btn_save_contact_inline"
+                            app:icon="@drawable/ic_person_add"
+                            app:iconGravity="textStart" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:background="@color/wapp_divider" />
+
+                    <!-- SIM Slot Selector -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/wapp_spacing_xs"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="@dimen/wapp_spacing_sm"
+                            android:layout_marginEnd="@dimen/wapp_spacing_sm"
+                            android:text="@string/label_sim_slot"
+                            android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
+                            android:textColor="@color/wapp_text_secondary"
+                            android:textSize="13sp" />
+
+                        <RadioGroup
+                            android:id="@+id/sim_radio_group"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/sim_0_radio"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checked="true"
+                                android:minHeight="@dimen/wapp_min_touch_target"
+                                android:text="@string/sim_slot_1"
+                                android:textColor="@color/wapp_text_primary"
+                                android:textSize="13sp"
+                                app:buttonTint="@color/wapp_amber_dark" />
+
+                            <com.google.android.material.radiobutton.MaterialRadioButton
+                                android:id="@+id/sim_1_radio"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="@dimen/wapp_spacing_sm"
+                                android:minHeight="@dimen/wapp_min_touch_target"
+                                android:text="@string/sim_slot_2"
+                                android:textColor="@color/wapp_text_primary"
+                                android:textSize="13sp"
+                                app:buttonTint="@color/wapp_amber_dark" />
+                        </RadioGroup>
+                    </LinearLayout>
+
+                    <!-- Ported Checkbox + Clear Form -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.checkbox.MaterialCheckBox
+                            android:id="@+id/ported_check"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
                             android:minHeight="@dimen/wapp_min_touch_target"
-                            android:text="@string/sim_slot_2"
+                            android:text="@string/check_ported"
                             android:textColor="@color/wapp_text_primary"
-                            app:buttonTint="@color/wapp_amber" />
-                    </RadioGroup>
+                            android:textSize="13sp"
+                            app:buttonTint="@color/wapp_amber_dark" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/clear_button"
+                            style="@style/Widget.Wapp.Button.Text"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/wapp_spacing_xs"
+                            android:text="@string/action_clear_form"
+                            android:textColor="@color/wapp_text_secondary"
+                            android:textSize="13sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
-                <!-- Ported Checkbox + Clear Form -->
+                <!-- Quick Actions Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="@dimen/wapp_spacing_md"
+                    android:background="@drawable/card_large_surface_bg"
+                    android:orientation="vertical"
+                    android:padding="@dimen/wapp_spacing_md">
 
-                    <com.google.android.material.checkbox.MaterialCheckBox
-                        android:id="@+id/ported_check"
-                        android:layout_width="0dp"
+                    <!-- Primary & Secondary Transaction Row -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:minHeight="@dimen/wapp_min_touch_target"
-                        android:text="@string/check_ported"
-                        android:textColor="@color/wapp_text_primary"
-                        android:textSize="14sp"
-                        app:buttonTint="@color/wapp_amber" />
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/cash_in_button"
+                            style="@style/Widget.Wapp.Button.Primary"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                            android:layout_weight="1"
+                            android:text="@string/action_cash_in"
+                            app:icon="@drawable/ic_send_money"
+                            app:iconGravity="textStart" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/cash_out_button"
+                            style="@style/Widget.Wapp.Button.Tonal"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/wapp_spacing_xs"
+                            android:layout_weight="1"
+                            android:text="@string/action_cash_out"
+                            app:icon="@drawable/ic_wallet_out"
+                            app:iconGravity="textStart" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/airtime_button"
+                            style="@style/Widget.Wapp.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                            android:layout_weight="1"
+                            android:text="@string/action_airtime"
+                            app:icon="@drawable/ic_phone_airtime"
+                            app:iconGravity="textStart" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/pay_merchant_button"
+                            style="@style/Widget.Wapp.Button.Outlined"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/wapp_spacing_xs"
+                            android:layout_weight="1"
+                            android:text="@string/action_pay_merchant"
+                            app:icon="@drawable/ic_storefront"
+                            app:iconGravity="textStart" />
+                    </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/clear_button"
+                        android:id="@+id/custom_ussd_button"
                         style="@style/Widget.Wapp.Button.Outlined"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/wapp_spacing_sm"
-                        android:text="@string/action_clear_form"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <View
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="@dimen/wapp_spacing_md"
-                    android:background="@color/wapp_divider" />
-
-                <!-- Primary & Secondary Transaction Row -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:text="@string/action_custom_ussd"
+                        app:icon="@drawable/ic_dialpad"
+                        app:iconGravity="textStart" />
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/cash_in_button"
-                        style="@style/Widget.Wapp.Button.Primary"
-                        android:layout_width="0dp"
+                        android:id="@+id/create_custom_button"
+                        style="@style/Widget.Wapp.Button.Text"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginEnd="@dimen/wapp_spacing_xs"
-                        android:layout_weight="1"
-                        android:text="@string/action_cash_in" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/cash_out_button"
-                        style="@style/Widget.Wapp.Button.Outlined"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="@dimen/wapp_spacing_xs"
-                        android:layout_weight="1"
-                        android:text="@string/action_cash_out" />
+                        android:layout_marginTop="@dimen/wapp_spacing_xs"
+                        android:text="@string/action_create_custom"
+                        app:icon="@drawable/ic_tune"
+                        app:iconGravity="textStart" />
                 </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/airtime_button"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:text="@string/action_airtime" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/pay_merchant_button"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:text="@string/action_pay_merchant" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/custom_ussd_button"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:text="@string/action_custom_ussd" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/create_custom_button"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:text="@string/action_create_custom" />
 
                 <Space
                     android:layout_width="match_parent"
@@ -256,7 +298,7 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
-        <!-- Bottom USSD Status & Response Panel -->
+        <!-- Bottom Floating USSD Status & Response Sheet -->
         <LinearLayout
             android:id="@+id/ussd_response_container"
             android:layout_width="match_parent"
@@ -264,6 +306,7 @@
             android:layout_gravity="bottom"
             android:layout_margin="@dimen/wapp_spacing_md"
             android:background="@drawable/ussd_bottom_bg"
+            android:elevation="6dp"
             android:orientation="vertical"
             android:padding="@dimen/wapp_spacing_md"
             android:visibility="gone">
@@ -272,6 +315,7 @@
                 android:id="@+id/ussd_status_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:fontFamily="@font/plus_jakarta_sans"
                 android:textColor="@color/wapp_amber"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -282,6 +326,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:lineSpacingExtra="2dp"
                 android:text="@string/ussd_response_placeholder"
                 android:textColor="@color/wapp_panel_text"
                 android:textSize="15sp" />
@@ -302,7 +347,8 @@
                     android:text="@string/action_cancel_session"
                     android:textColor="@color/wapp_panel_text"
                     android:visibility="gone"
-                    app:strokeColor="@color/wapp_outline" />
+                    app:backgroundTint="@android:color/transparent"
+                    app:strokeColor="@color/wapp_panel_stroke" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/ussd_ok_button"

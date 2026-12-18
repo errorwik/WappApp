@@ -22,24 +22,25 @@
             android:id="@+id/item_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/plus_jakarta_sans"
             android:textColor="@color/wapp_text_primary"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/item_steps"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/wapp_spacing_xs"
+            android:layout_marginTop="4dp"
             android:textColor="@color/wapp_text_secondary"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/item_meta"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="@dimen/wapp_spacing_xs"
-            android:textColor="@color/wapp_text_secondary"
+            android:layout_marginTop="4dp"
+            android:textColor="@color/wapp_hint"
             android:textSize="12sp" />
     </LinearLayout>
 

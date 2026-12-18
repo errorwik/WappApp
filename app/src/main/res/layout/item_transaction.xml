@@ -22,6 +22,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:fontFamily="@font/plus_jakarta_sans"
             android:textColor="@color/wapp_text_primary"
             android:textSize="15sp"
             android:textStyle="bold" />
@@ -31,7 +32,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/wapp_spacing_sm"
-            android:textSize="13sp"
+            android:background="@drawable/badge_pill_bg"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
+            android:textSize="12sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -39,7 +44,7 @@
         android:id="@+id/tx_timestamp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/wapp_spacing_xs"
+        android:layout_marginTop="6dp"
         android:textColor="@color/wapp_text_secondary"
         android:textSize="12sp" />
 
@@ -47,7 +52,8 @@
         android:id="@+id/tx_response"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/wapp_spacing_xs"
+        android:layout_marginTop="6dp"
+        android:ellipsize="end"
         android:maxLines="2"
         android:textColor="@color/wapp_text_secondary"
         android:textSize="13sp"

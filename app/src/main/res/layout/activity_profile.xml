@@ -4,24 +4,18 @@
     android:id="@+id/profile_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/wapp_surface"
+    android:background="@color/wapp_canvas"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/topAppBar"
+        style="@style/Widget.Wapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/wapp_surface"
         app:navigationContentDescription="@string/content_desc_back"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/profile_title"
-        app:titleTextColor="@color/wapp_text_primary" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/wapp_divider" />
+        app:title="@string/profile_title" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -35,11 +29,11 @@
             android:orientation="vertical"
             android:padding="@dimen/wapp_spacing_md">
 
-            <!-- Identity & Role Summary -->
+            <!-- Identity & Role Hero Summary -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/saved_ussd_item_bg"
+                android:background="@drawable/card_hero_amber_bg"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_md">
 
@@ -47,8 +41,9 @@
                     android:id="@+id/profile_email_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:fontFamily="@font/plus_jakarta_sans"
                     android:textColor="@color/wapp_text_primary"
-                    android:textSize="15sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -59,13 +54,20 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginVertical="@dimen/wapp_spacing_sm"
+                    android:background="@color/wapp_amber_border" />
+
                 <TextView
                     android:id="@+id/profile_business_role_text"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:fontFamily="@font/plus_jakarta_sans"
                     android:textColor="@color/wapp_text_primary"
-                    android:textSize="14sp" />
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/profile_permissions_text"
@@ -76,46 +78,52 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/full_name_input_layout"
-                style="@style/Widget.Wapp.TextInputLayout"
+            <!-- Edit Name Card -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_md"
-                android:hint="@string/label_full_name">
+                android:background="@drawable/card_large_surface_bg"
+                android:orientation="vertical"
+                android:padding="@dimen/wapp_spacing_md">
 
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/full_name_edit"
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/full_name_input_layout"
+                    style="@style/Widget.Wapp.TextInputLayout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="textPersonName"
-                    android:maxLines="1"
-                    android:textColor="@color/wapp_text_primary"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:hint="@string/label_full_name">
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/save_profile_button"
-                style="@style/Widget.Wapp.Button.Primary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:text="@string/btn_save_profile" />
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/full_name_edit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textPersonName"
+                        android:maxLines="1"
+                        android:textColor="@color/wapp_text_primary"
+                        android:textSize="16sp" />
+                </com.google.android.material.textfield.TextInputLayout>
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginVertical="@dimen/wapp_spacing_md"
-                android:background="@color/wapp_divider" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/save_profile_button"
+                    style="@style/Widget.Wapp.Button.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:text="@string/btn_save_profile" />
+            </LinearLayout>
 
-            <!-- Actions -->
+            <!-- Quick Actions -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/manage_users_button"
-                style="@style/Widget.Wapp.Button.Primary"
+                style="@style/Widget.Wapp.Button.Tonal"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
                 android:text="@string/btn_manage_users"
-                android:visibility="gone" />
+                android:visibility="gone"
+                app:icon="@drawable/ic_contacts"
+                app:iconGravity="textStart" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/app_lock_settings_button"
@@ -123,7 +131,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:text="@string/btn_app_lock_settings" />
+                android:text="@string/btn_app_lock_settings"
+                app:icon="@drawable/ic_lock_shield"
+                app:iconGravity="textStart" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sync_backup_button"
@@ -131,7 +141,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:text="@string/btn_sync_backup" />
+                android:text="@string/btn_sync_backup"
+                app:icon="@drawable/ic_cloud_sync"
+                app:iconGravity="textStart" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/add_or_join_business_button"
@@ -139,16 +151,16 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:text="@string/btn_add_or_join_business" />
+                android:text="@string/btn_add_or_join_business"
+                app:icon="@drawable/ic_business"
+                app:iconGravity="textStart" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/profile_workspaces_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <LinearLayout
                 android:id="@+id/workspaces_container"

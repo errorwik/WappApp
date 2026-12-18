@@ -5,68 +5,181 @@
         <item name="colorOnPrimary">@color/wapp_text_primary</item>
         <item name="colorPrimaryContainer">@color/wapp_amber_subtle</item>
         <item name="colorOnPrimaryContainer">@color/wapp_text_primary</item>
-        <item name="colorSecondary">@color/wapp_amber</item>
+        <item name="colorSecondary">@color/wapp_amber_dark</item>
         <item name="colorOnSecondary">@color/wapp_text_primary</item>
+        <item name="colorSecondaryContainer">@color/wapp_amber_subtle</item>
+        <item name="colorOnSecondaryContainer">@color/wapp_text_primary</item>
         <item name="colorSurface">@color/wapp_surface</item>
         <item name="colorOnSurface">@color/wapp_text_primary</item>
         <item name="colorSurfaceVariant">@color/wapp_surface_variant</item>
         <item name="colorOnSurfaceVariant">@color/wapp_text_secondary</item>
         <item name="colorOutline">@color/wapp_outline</item>
         <item name="colorError">@color/wapp_status_failed</item>
-        <item name="android:windowBackground">@color/wapp_surface</item>
-        <item name="android:statusBarColor">@color/wapp_surface</item>
+
+        <item name="android:windowBackground">@color/wapp_canvas</item>
+        <item name="android:statusBarColor">@color/wapp_canvas</item>
+        <item name="android:navigationBarColor">@color/wapp_canvas</item>
         <item name="android:windowLightStatusBar">true</item>
+
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+
         <item name="shapeAppearanceSmallComponent">@style/ShapeAppearance.Wapp.Rounded</item>
-        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Wapp.Rounded</item>
-        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Wapp.Rounded</item>
+        <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Wapp.Card</item>
+        <item name="shapeAppearanceLargeComponent">@style/ShapeAppearance.Wapp.Hero</item>
+
         <item name="materialButtonStyle">@style/Widget.Wapp.Button.Primary</item>
         <item name="materialButtonOutlinedStyle">@style/Widget.Wapp.Button.Outlined</item>
         <item name="textInputOutlinedStyle">@style/Widget.Wapp.TextInputLayout</item>
+        <item name="toolbarStyle">@style/Widget.Wapp.Toolbar</item>
     </style>
 
+    <!-- Shape Appearances -->
     <style name="ShapeAppearance.Wapp.Rounded" parent="ShapeAppearance.Material3.SmallComponent">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/wapp_corner_radius</item>
     </style>
 
+    <style name="ShapeAppearance.Wapp.Card" parent="ShapeAppearance.Material3.MediumComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/wapp_corner_radius</item>
+    </style>
+
+    <style name="ShapeAppearance.Wapp.Hero" parent="ShapeAppearance.Material3.LargeComponent">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/wapp_card_radius_lg</item>
+    </style>
+
+    <!-- Typography Appearances -->
+    <style name="TextAppearance.Wapp.Display" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.Wapp.ToolbarTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textSize">21sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+    </style>
+
+    <style name="TextAppearance.Wapp.SectionHeading" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+    </style>
+
+    <!-- Google M3 Toolbar -->
+    <style name="Widget.Wapp.Toolbar" parent="Widget.Material3.Toolbar">
+        <item name="android:background">@color/wapp_canvas</item>
+        <item name="titleTextAppearance">@style/TextAppearance.Wapp.ToolbarTitle</item>
+        <item name="titleTextColor">@color/wapp_text_primary</item>
+    </style>
+
+    <!-- Google M3 Pill Buttons -->
     <style name="Widget.Wapp.Button.Primary" parent="Widget.Material3.Button">
-        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="android:minHeight">@dimen/wapp_button_height</item>
         <item name="android:textColor">@color/wapp_text_primary</item>
         <item name="backgroundTint">@color/wapp_amber</item>
-        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="cornerRadius">@dimen/wapp_pill_radius</item>
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="iconTint">@color/wapp_text_primary</item>
+    </style>
+
+    <style name="Widget.Wapp.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">@dimen/wapp_button_height</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+        <item name="backgroundTint">@color/wapp_amber_subtle</item>
+        <item name="cornerRadius">@dimen/wapp_pill_radius</item>
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="iconTint">@color/wapp_text_primary</item>
     </style>
 
     <style name="Widget.Wapp.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
-        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="android:minHeight">@dimen/wapp_button_height</item>
         <item name="android:textColor">@color/wapp_text_primary</item>
+        <item name="backgroundTint">@color/wapp_surface</item>
         <item name="strokeColor">@color/wapp_outline</item>
         <item name="strokeWidth">@dimen/wapp_stroke_width</item>
-        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="cornerRadius">@dimen/wapp_pill_radius</item>
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="iconTint">@color/wapp_text_primary</item>
+    </style>
+
+    <style name="Widget.Wapp.Button.CompactOutlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+        <item name="backgroundTint">@color/wapp_surface</item>
+        <item name="strokeColor">@color/wapp_outline</item>
+        <item name="strokeWidth">@dimen/wapp_stroke_width</item>
+        <item name="cornerRadius">@dimen/wapp_pill_radius</item>
+        <item name="android:fontFamily">@font/inter</item>
+        <item name="fontFamily">@font/inter</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="iconTint">@color/wapp_text_secondary</item>
     </style>
 
     <style name="Widget.Wapp.Button.Text" parent="Widget.Material3.Button.TextButton">
         <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
-        <item name="android:textColor">@color/wapp_text_primary</item>
-        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="android:textColor">@color/wapp_blue_accent</item>
+        <item name="cornerRadius">@dimen/wapp_pill_radius</item>
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textStyle">bold</item>
         <item name="android:textAllCaps">false</item>
     </style>
 
     <style name="Widget.Wapp.Button.TextDanger" parent="Widget.Material3.Button.TextButton">
         <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
         <item name="android:textColor">@color/wapp_status_failed</item>
-        <item name="cornerRadius">@dimen/wapp_corner_radius</item>
+        <item name="cornerRadius">@dimen/wapp_pill_radius</item>
+        <item name="android:fontFamily">@font/plus_jakarta_sans</item>
+        <item name="fontFamily">@font/plus_jakarta_sans</item>
+        <item name="android:textStyle">bold</item>
         <item name="android:textAllCaps">false</item>
     </style>
 
+    <!-- Google M3 Outlined Inputs on Canvas -->
     <style name="Widget.Wapp.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxBackgroundColor">@color/wapp_surface</item>
         <item name="boxCornerRadiusTopStart">@dimen/wapp_corner_radius</item>
         <item name="boxCornerRadiusTopEnd">@dimen/wapp_corner_radius</item>
         <item name="boxCornerRadiusBottomStart">@dimen/wapp_corner_radius</item>
         <item name="boxCornerRadiusBottomEnd">@dimen/wapp_corner_radius</item>
-        <item name="boxStrokeColor">@color/wapp_text_primary</item>
-        <item name="hintTextColor">@color/wapp_text_primary</item>
+        <item name="boxStrokeColor">@color/wapp_outline</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+        <item name="hintTextColor">@color/wapp_text_secondary</item>
         <item name="android:textColorHint">@color/wapp_hint</item>
+    </style>
+
+    <!-- Google M3 Filter Chips -->
+    <style name="Widget.Wapp.Chip.Filter" parent="Widget.Material3.Chip.Filter">
+        <item name="android:minHeight">@dimen/wapp_min_touch_target</item>
+        <item name="chipCornerRadius">@dimen/wapp_chip_radius</item>
+        <item name="chipBackgroundColor">@color/wapp_chip_bg_selector</item>
+        <item name="chipStrokeColor">@color/wapp_outline</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="android:textColor">@color/wapp_text_primary</item>
+        <item name="checkedIconTint">@color/wapp_text_primary</item>
     </style>
 </resources>

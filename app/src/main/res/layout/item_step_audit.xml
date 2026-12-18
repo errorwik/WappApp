@@ -2,24 +2,26 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="@dimen/wapp_spacing_xs"
+    android:layout_marginBottom="@dimen/wapp_spacing_sm"
     android:background="@drawable/saved_ussd_item_bg"
     android:orientation="vertical"
-    android:padding="@dimen/wapp_spacing_sm">
+    android:padding="@dimen/wapp_spacing_md">
 
     <TextView
         android:id="@+id/stepHeaderText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fontFamily="@font/plus_jakarta_sans"
         android:textColor="@color/wapp_text_primary"
-        android:textSize="13sp"
+        android:textSize="14sp"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/stepPromptText"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="4dp"
+        android:lineSpacingExtra="2dp"
         android:textColor="@color/wapp_text_secondary"
-        android:textSize="12sp" />
+        android:textSize="13sp" />
 </LinearLayout>

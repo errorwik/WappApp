@@ -3,41 +3,36 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/wapp_surface"
+    android:background="@color/wapp_canvas"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/topAppBar"
+        style="@style/Widget.Wapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/wapp_surface"
         app:menu="@menu/transaction_history_menu"
         app:navigationContentDescription="@string/content_desc_back"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/history_title"
-        app:titleTextColor="@color/wapp_text_primary" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/wapp_divider" />
+        app:title="@string/history_title" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/wapp_spacing_md"
-        android:paddingTop="@dimen/wapp_spacing_sm"
+        android:paddingTop="@dimen/wapp_spacing_xs"
         android:paddingBottom="@dimen/wapp_spacing_xs">
 
         <androidx.appcompat.widget.SearchView
             android:id="@+id/searchView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/saved_ussd_item_bg"
+            android:background="@drawable/search_pill_bg"
             android:iconifiedByDefault="false"
-            android:queryHint="@string/search_transactions_hint" />
+            android:queryHint="@string/search_transactions_hint"
+            app:queryBackground="@android:color/transparent" />
 
         <!-- Status Filter Chips -->
         <HorizontalScrollView
@@ -56,35 +51,31 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipStatusAll"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:checked="true"
                     android:text="@string/filter_status_all" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipStatusSuccess"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:text="@string/filter_status_success" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipStatusFailed"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:text="@string/filter_status_failed" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipStatusPending"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:text="@string/filter_status_pending" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
@@ -105,35 +96,31 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDateAll"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:checked="true"
                     android:text="@string/filter_date_all" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDateToday"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:text="@string/filter_date_today" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDate7d"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:text="@string/filter_date_7d" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/chipDate30d"
-                    style="@style/Widget.Material3.Chip.Filter"
+                    style="@style/Widget.Wapp.Chip.Filter"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:minHeight="@dimen/wapp_min_touch_target"
                     android:text="@string/filter_date_30d" />
             </com.google.android.material.chip.ChipGroup>
         </HorizontalScrollView>
@@ -143,7 +130,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/wapp_spacing_xs"
-            android:textColor="@color/wapp_text_secondary"
+            android:background="@drawable/card_hero_amber_bg"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp"
+            android:textColor="@color/wapp_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -169,9 +160,19 @@
         android:padding="@dimen/wapp_spacing_lg"
         android:visibility="gone">
 
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginBottom="@dimen/wapp_spacing_sm"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_history"
+            app:tint="@color/wapp_hint" />
+
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:gravity="center"
             android:text="@string/empty_transactions"
             android:textColor="@color/wapp_text_secondary"
             android:textSize="16sp" />

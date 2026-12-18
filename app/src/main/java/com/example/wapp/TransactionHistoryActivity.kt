@@ -250,13 +250,16 @@ class TransactionHistoryActivity : AppCompatActivity() {
             holder.timestamp.text = "${dateFormat.format(Date(item.timestampMillis))} · SIM ${item.simSlot + 1}"
 
             val ctx = holder.itemView.context
-            val statusColor = when (item.status) {
-                TransactionStatus.SUCCESS -> R.color.wapp_status_success
-                TransactionStatus.FAILED, TransactionStatus.CANCELLED -> R.color.wapp_status_failed
-                TransactionStatus.PENDING, TransactionStatus.PROCESSING -> R.color.wapp_status_pending
-                TransactionStatus.UNKNOWN -> R.color.wapp_status_unknown
+            val (statusColor, statusBgColor) = when (item.status) {
+                TransactionStatus.SUCCESS -> R.color.wapp_status_success to R.color.wapp_status_success_bg
+                TransactionStatus.FAILED, TransactionStatus.CANCELLED -> R.color.wapp_status_failed to R.color.wapp_status_failed_bg
+                TransactionStatus.PENDING, TransactionStatus.PROCESSING -> R.color.wapp_status_pending to R.color.wapp_status_pending_bg
+                TransactionStatus.UNKNOWN -> R.color.wapp_status_unknown to R.color.wapp_status_unknown_bg
             }
             holder.status.setTextColor(ContextCompat.getColor(ctx, statusColor))
+            holder.status.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                ContextCompat.getColor(ctx, statusBgColor)
+            )
 
             if (item.responseText.isNotBlank()) {
                 holder.response.text = item.responseText

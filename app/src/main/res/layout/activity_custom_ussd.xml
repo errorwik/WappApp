@@ -3,24 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/wapp_surface"
+    android:background="@color/wapp_canvas"
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/topAppBar"
+        style="@style/Widget.Wapp.Toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/wapp_surface"
         app:navigationContentDescription="@string/content_desc_back"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/custom_ussd_title"
-        app:titleTextColor="@color/wapp_text_primary" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/wapp_divider" />
+        app:title="@string/custom_ussd_title" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -34,205 +28,222 @@
             android:orientation="vertical"
             android:padding="@dimen/wapp_spacing_md">
 
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/name_input_layout"
-                style="@style/Widget.Wapp.TextInputLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:hint="@string/label_ussd_name"
-                app:placeholderText="@string/hint_ussd_name">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/name_edit"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textCapWords"
-                    android:maxLines="1"
-                    android:textColor="@color/wapp_text_primary"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/ussd_code_input_layout"
-                style="@style/Widget.Wapp.TextInputLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:hint="@string/label_ussd_code"
-                app:placeholderText="@string/hint_ussd_code">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/ussd_code_edit"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="phone"
-                    android:maxLines="1"
-                    android:text="@string/hint_ussd_code"
-                    android:textColor="@color/wapp_text_primary"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/steps_input_layout"
-                style="@style/Widget.Wapp.TextInputLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:hint="@string/label_ussd_steps"
-                app:helperText="@string/helper_ussd_steps"
-                app:placeholderText="@string/hint_ussd_steps">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/steps_edit"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textMultiLine"
-                    android:minLines="2"
-                    android:textColor="@color/wapp_text_primary"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <!-- Placeholder Insertion Buttons -->
+            <!-- Workflow Definition Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:orientation="horizontal">
+                android:background="@drawable/card_large_surface_bg"
+                android:orientation="vertical"
+                android:padding="@dimen/wapp_spacing_md">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/phone_number_btn"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="0dp"
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/name_input_layout"
+                    style="@style/Widget.Wapp.TextInputLayout"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="@dimen/wapp_spacing_xs"
-                    android:layout_weight="1"
-                    android:text="@string/btn_insert_phone"
-                    android:textSize="13sp" />
+                    android:hint="@string/label_ussd_name"
+                    app:placeholderText="@string/hint_ussd_name">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/amount_btn"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="0dp"
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/name_edit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textCapWords"
+                        android:maxLines="1"
+                        android:textColor="@color/wapp_text_primary"
+                        android:textSize="16sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/ussd_code_input_layout"
+                    style="@style/Widget.Wapp.TextInputLayout"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/wapp_spacing_xs"
-                    android:layout_weight="1"
-                    android:text="@string/btn_insert_amount"
-                    android:textSize="13sp" />
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:hint="@string/label_ussd_code"
+                    app:placeholderText="@string/hint_ussd_code">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/ussd_code_edit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="phone"
+                        android:maxLines="1"
+                        android:text="@string/hint_ussd_code"
+                        android:textColor="@color/wapp_text_primary"
+                        android:textSize="16sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/steps_input_layout"
+                    style="@style/Widget.Wapp.TextInputLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:hint="@string/label_ussd_steps"
+                    app:helperText="@string/helper_ussd_steps"
+                    app:placeholderText="@string/hint_ussd_steps">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/steps_edit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textMultiLine"
+                        android:minLines="2"
+                        android:textColor="@color/wapp_text_primary"
+                        android:textSize="15sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <!-- Placeholder Insertion Buttons -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/phone_number_btn"
+                        style="@style/Widget.Wapp.Button.CompactOutlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:text="@string/btn_insert_phone"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/amount_btn"
+                        style="@style/Widget.Wapp.Button.CompactOutlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:text="@string/btn_insert_amount"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/reference_btn"
+                        style="@style/Widget.Wapp.Button.CompactOutlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:text="@string/btn_insert_reference"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/pin_btn"
+                        style="@style/Widget.Wapp.Button.CompactOutlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:text="@string/btn_insert_pin"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/sim_input_layout"
+                    style="@style/Widget.Wapp.TextInputLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:hint="@string/label_sim_input">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/sim_edit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:maxLines="1"
+                        android:textColor="@color/wapp_text_primary"
+                        android:textSize="16sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/step_by_step_check"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:minHeight="@dimen/wapp_min_touch_target"
+                    android:text="@string/check_step_by_step"
+                    android:textColor="@color/wapp_text_primary"
+                    app:buttonTint="@color/wapp_amber_dark" />
             </LinearLayout>
 
+            <!-- Visual Step Builder Card -->
             <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_xs"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/reference_btn"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="@dimen/wapp_spacing_xs"
-                    android:layout_weight="1"
-                    android:text="@string/btn_insert_reference"
-                    android:textSize="13sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/pin_btn"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/wapp_spacing_xs"
-                    android:layout_weight="1"
-                    android:text="@string/btn_insert_pin"
-                    android:textSize="13sp" />
-            </LinearLayout>
-
-            <!-- Visual Step Builder / Reorder List -->
-            <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_md"
-                android:text="@string/visual_steps_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="15sp"
-                android:textStyle="bold" />
+                android:background="@drawable/card_large_surface_bg"
+                android:orientation="vertical"
+                android:padding="@dimen/wapp_spacing_md">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/visual_steps_helper"
-                android:textColor="@color/wapp_text_secondary"
-                android:textSize="12sp" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_xs"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/add_auto_step_btn"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="@dimen/wapp_spacing_xs"
-                    android:layout_weight="1"
-                    android:text="@string/btn_add_auto_step"
-                    android:textSize="12sp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/add_manual_step_btn"
-                    style="@style/Widget.Wapp.Button.Outlined"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/wapp_spacing_xs"
-                    android:layout_weight="1"
-                    android:text="@string/btn_add_manual_step"
-                    android:textSize="12sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/visual_steps_container"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_xs"
-                android:orientation="vertical" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:id="@+id/sim_input_layout"
-                style="@style/Widget.Wapp.TextInputLayout"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:hint="@string/label_sim_input">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/sim_edit"
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:inputType="number"
-                    android:maxLines="1"
-                    android:textColor="@color/wapp_text_primary"
-                    android:textSize="16sp" />
-            </com.google.android.material.textfield.TextInputLayout>
+                    android:text="@string/visual_steps_heading"
+                    android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
-            <com.google.android.material.checkbox.MaterialCheckBox
-                android:id="@+id/step_by_step_check"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
-                android:minHeight="@dimen/wapp_min_touch_target"
-                android:text="@string/check_step_by_step"
-                android:textColor="@color/wapp_text_primary"
-                app:buttonTint="@color/wapp_amber" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/visual_steps_helper"
+                    android:textColor="@color/wapp_text_secondary"
+                    android:textSize="12sp" />
 
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/add_auto_step_btn"
+                        style="@style/Widget.Wapp.Button.Tonal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:minHeight="@dimen/wapp_min_touch_target"
+                        android:text="@string/btn_add_auto_step"
+                        android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/add_manual_step_btn"
+                        style="@style/Widget.Wapp.Button.CompactOutlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:text="@string/btn_add_manual_step"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/visual_steps_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- Save & Preview Actions -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/save_button"
                 style="@style/Widget.Wapp.Button.Primary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
                 android:text="@string/btn_save_ussd" />
 
             <LinearLayout
@@ -269,26 +280,19 @@
                 android:text="@string/btn_reset_default_flow"
                 android:visibility="gone" />
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginVertical="@dimen/wapp_spacing_md"
-                android:background="@color/wapp_divider" />
-
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:layout_marginBottom="@dimen/wapp_spacing_sm"
                 android:text="@string/saved_ussds_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <TextView
                 android:id="@+id/empty_custom_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:paddingVertical="@dimen/wapp_spacing_md"
+                android:paddingVertical="@dimen/wapp_spacing_sm"
                 android:text="@string/empty_custom_ussds"
                 android:textColor="@color/wapp_text_secondary"
                 android:textSize="14sp"
@@ -300,19 +304,12 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginVertical="@dimen/wapp_spacing_md"
-                android:background="@color/wapp_divider" />
-
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/default_flows_heading"
-                android:textColor="@color/wapp_text_primary"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
             <TextView
                 android:layout_width="match_parent"

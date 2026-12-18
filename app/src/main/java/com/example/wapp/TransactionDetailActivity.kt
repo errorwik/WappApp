@@ -116,13 +116,16 @@ class TransactionDetailActivity : AppCompatActivity() {
     private fun bindRecord(record: TransactionRecord) {
         binding.detailTypeText.text = record.type
         binding.detailStatusBadge.text = record.status.name
-        val statusColor = when (record.status) {
-            TransactionStatus.SUCCESS -> R.color.wapp_status_success
-            TransactionStatus.FAILED, TransactionStatus.CANCELLED -> R.color.wapp_status_failed
-            TransactionStatus.PENDING, TransactionStatus.PROCESSING -> R.color.wapp_status_pending
-            TransactionStatus.UNKNOWN -> R.color.wapp_status_unknown
+        val (statusColor, statusBgColor) = when (record.status) {
+            TransactionStatus.SUCCESS -> R.color.wapp_status_success to R.color.wapp_status_success_bg
+            TransactionStatus.FAILED, TransactionStatus.CANCELLED -> R.color.wapp_status_failed to R.color.wapp_status_failed_bg
+            TransactionStatus.PENDING, TransactionStatus.PROCESSING -> R.color.wapp_status_pending to R.color.wapp_status_pending_bg
+            TransactionStatus.UNKNOWN -> R.color.wapp_status_unknown to R.color.wapp_status_unknown_bg
         }
         binding.detailStatusBadge.setTextColor(ContextCompat.getColor(this, statusColor))
+        binding.detailStatusBadge.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            ContextCompat.getColor(this, statusBgColor)
+        )
 
         binding.detailAmountText.text = "GHS ${InputValidator.formatPesewas(record.amountPesewas)}"
         binding.detailBusinessText.text = "${getString(R.string.label_receipt_business)}: ${activeBusinessName()}"
