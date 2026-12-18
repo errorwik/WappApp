@@ -216,6 +216,103 @@
         }
       },
       "required": ["businessId", "businessName", "email", "role", "permissions", "status", "invitedByUid", "adminUids", "createdAt", "updatedAt"]
+    },
+    "BusinessTransaction": {
+      "title": "BusinessTransaction",
+      "description": "Synced Mobile Money transaction ledger record (PINs are never stored).",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "operatorUid": { "type": "string" },
+        "type": { "type": "string" },
+        "number": { "type": "string" },
+        "amountPesewas": { "type": "integer" },
+        "reference": { "type": "string" },
+        "simSlot": { "type": "integer" },
+        "network": { "type": "string" },
+        "description": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "PROCESSING", "SUCCESS", "FAILED", "CANCELLED", "UNKNOWN"]
+        },
+        "responseText": { "type": "string" },
+        "timestampMillis": { "type": "integer" },
+        "clientUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "operatorUid", "type", "number", "amountPesewas", "simSlot", "network", "description", "status", "responseText", "timestampMillis", "clientUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "BusinessWorkflow": {
+      "title": "BusinessWorkflow",
+      "description": "Synced custom or built-in USSD workflow configuration (never contains PIN literals).",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "name": { "type": "string" },
+        "ussdCode": { "type": "string" },
+        "stepsString": { "type": "string" },
+        "simSlot": { "type": "integer" },
+        "stepByStep": { "type": "boolean" },
+        "systemDefault": { "type": "boolean" },
+        "transactionType": { "type": "string" },
+        "version": { "type": "integer" },
+        "clientUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "name", "ussdCode", "stepsString", "simSlot", "stepByStep", "systemDefault", "transactionType", "version", "clientUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "BusinessContact": {
+      "title": "BusinessContact",
+      "description": "Synced customer or merchant quick-dial contact.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "description": { "type": "string" },
+        "clientUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "name", "phone", "description", "clientUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "BusinessLimit": {
+      "title": "BusinessLimit",
+      "description": "Synced multi-period transaction limit policy.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "transactionType": { "type": "string" },
+        "perTransactionMaxPesewas": { "type": "integer" },
+        "dailyMaxPesewas": { "type": "integer" },
+        "weeklyMaxPesewas": { "type": "integer" },
+        "monthlyMaxPesewas": { "type": "integer" },
+        "enforcementMode": { "type": "string", "enum": ["WARN", "BLOCK"] },
+        "clientUpdatedAtMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "transactionType", "perTransactionMaxPesewas", "dailyMaxPesewas", "weeklyMaxPesewas", "monthlyMaxPesewas", "enforcementMode", "clientUpdatedAtMillis", "createdAt", "updatedAt"]
+    },
+    "BusinessAuditLog": {
+      "title": "BusinessAuditLog",
+      "description": "Immutable business audit trail for configuration, sync, and resolution events.",
+      "type": "object",
+      "properties": {
+        "businessId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "previousValue": { "type": "string" },
+        "newValue": { "type": "string" },
+        "note": { "type": "string" },
+        "timestampMillis": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessId", "actorUid", "action", "targetType", "targetId", "previousValue", "newValue", "note", "timestampMillis", "createdAt"]
     }
   },
   "firestore": {
@@ -234,6 +331,26 @@
     "/businesses/{businessId}/members/{memberUid}": {
       "schema": { "$ref": "#/entities/BusinessMember" },
       "description": "Authoritative business role and permission documents."
+    },
+    "/businesses/{businessId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/BusinessTransaction" },
+      "description": "Synced business transaction ledger entries."
+    },
+    "/businesses/{businessId}/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/BusinessWorkflow" },
+      "description": "Synced custom and customized built-in USSD workflows."
+    },
+    "/businesses/{businessId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/BusinessContact" },
+      "description": "Synced customer and merchant contacts."
+    },
+    "/businesses/{businessId}/limits/{limitId}": {
+      "schema": { "$ref": "#/entities/BusinessLimit" },
+      "description": "Synced transaction limit rules."
+    },
+    "/businesses/{businessId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/BusinessAuditLog" },
+      "description": "Immutable business audit trail."
     },
     "/invites/{inviteId}": {
       "schema": { "$ref": "#/entities/BusinessInvite" },

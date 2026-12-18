@@ -388,6 +388,16 @@ class MainActivity : AppCompatActivity() {
                     }
                     true
                 }
+                R.id.action_reports -> {
+                    if (canPerformAction { it.permissions.canViewHistory }) {
+                        startActivity(Intent(this, ReportsActivity::class.java))
+                    }
+                    true
+                }
+                R.id.action_sync_backup -> {
+                    startActivity(Intent(this, SyncBackupActivity::class.java))
+                    true
+                }
                 R.id.action_contacts -> {
                     val intent = Intent(this, ContactsActivity::class.java).apply {
                         putExtra(ContactsActivity.EXTRA_PICKER_MODE, true)
@@ -411,6 +421,10 @@ class MainActivity : AppCompatActivity() {
                     if (canPerformAction { it.permissions.canManageSettings }) {
                         startActivity(Intent(this, SettingsActivity::class.java))
                     }
+                    true
+                }
+                R.id.action_help_guide -> {
+                    startActivity(Intent(this, HelpGuideActivity::class.java))
                     true
                 }
                 else -> false

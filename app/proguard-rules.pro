@@ -1,21 +1,14 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Keep rules for Wapp release builds (Gson DTOs, Firebase, Room)
+-keepattributes Signature
+-keepattributes *Annotation*
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Preserve BackupManager JSON snapshot models from obfuscation
+-keep class com.example.wapp.data.backup.BackupManager$* { *; }
+-keep class com.example.wapp.TransactionRecord { *; }
+-keep class com.example.wapp.CustomUssd { *; }
+-keep class com.example.wapp.Step { *; }
+-keep class com.example.wapp.StepType { *; }
+-keep class com.example.wapp.TransactionStatus { *; }
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Firestore serialized entities & error payload models
+-keep class com.example.wapp.data.remote.** { *; }

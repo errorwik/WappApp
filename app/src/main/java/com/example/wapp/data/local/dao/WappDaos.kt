@@ -6,7 +6,10 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.wapp.TransactionStatus
+import com.example.wapp.data.local.SyncState
 import com.example.wapp.data.local.entity.AppSettingsEntity
+import com.example.wapp.data.local.entity.AuditLogEntity
+import com.example.wapp.data.local.entity.BackupRecordEntity
 import com.example.wapp.data.local.entity.BusinessEntity
 import com.example.wapp.data.local.entity.ContactEntity
 import com.example.wapp.data.local.entity.MembershipEntity
@@ -42,6 +45,18 @@ interface WorkflowDao {
 
     @Update
     suspend fun updateWorkflow(workflow: WorkflowEntity)
+
+    @Query("SELECT * FROM workflows ORDER BY updatedAt DESC")
+    suspend fun getAllWorkflowsOnce(): List<WorkflowEntity>
+
+    @Query("SELECT * FROM workflows WHERE syncState != 'SYNCED'")
+    suspend fun getUnsyncedWorkflows(): List<WorkflowEntity>
+
+    @Query("UPDATE workflows SET syncState = :syncState WHERE id = :id")
+    suspend fun updateSyncState(id: String, syncState: SyncState)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWorkflows(workflows: List<WorkflowEntity>)
 
     @Query("DELETE FROM workflows WHERE id = :id")
     suspend fun deleteWorkflowById(id: String)
@@ -103,6 +118,7 @@ interface TransactionDao {
         UPDATE transactions
         SET status = :status,
             responseText = COALESCE(:responseText, responseText),
+            syncState = CASE WHEN syncState = 'SYNCED' THEN 'WAITING' ELSE syncState END,
             updatedAt = :updatedAt
         WHERE id = :id
         """
@@ -130,6 +146,21 @@ interface TransactionDao {
         note: String = "App restarted mid-transaction. Verify status before retrying.",
         updatedAt: Long = System.currentTimeMillis()
     ): Int
+
+    @Query("SELECT * FROM transactions WHERE businessId = :businessId ORDER BY timestampMillis DESC")
+    suspend fun getTransactionsForBusinessOnce(businessId: String): List<TransactionEntity>
+
+    @Query("SELECT * FROM transactions WHERE (businessId = :businessId OR businessId = 'local') AND syncState != 'SYNCED'")
+    suspend fun getUnsyncedTransactions(businessId: String): List<TransactionEntity>
+
+    @Query("UPDATE transactions SET syncState = :syncState WHERE id = :id")
+    suspend fun updateSyncState(id: String, syncState: SyncState)
+
+    @Query("UPDATE transactions SET syncState = :syncState, businessId = :businessId WHERE id = :id")
+    suspend fun markSyncedForBusiness(id: String, businessId: String, syncState: SyncState = SyncState.SYNCED)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertTransactions(transactions: List<TransactionEntity>)
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
@@ -223,6 +254,15 @@ interface ContactDao {
 
     @Query("DELETE FROM contacts WHERE id = :id")
     suspend fun deleteById(id: String)
+
+    @Query("SELECT * FROM contacts WHERE (businessId = :businessId OR businessId = 'local') AND syncState != 'SYNCED'")
+    suspend fun getUnsyncedContacts(businessId: String): List<ContactEntity>
+
+    @Query("UPDATE contacts SET syncState = :syncState, businessId = :businessId WHERE id = :id")
+    suspend fun markSyncedForBusiness(id: String, businessId: String, syncState: SyncState = SyncState.SYNCED)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContacts(contacts: List<ContactEntity>)
 }
 
 @Dao
@@ -239,10 +279,46 @@ interface LimitDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertLimit(limit: TransactionLimitEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertLimits(limits: List<TransactionLimitEntity>)
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(limits: List<TransactionLimitEntity>)
 
+    @Query("SELECT * FROM transaction_limits WHERE (businessId = :businessId OR businessId = 'local') AND syncState != 'SYNCED'")
+    suspend fun getUnsyncedLimits(businessId: String): List<TransactionLimitEntity>
+
+    @Query("UPDATE transaction_limits SET syncState = :syncState, businessId = :businessId WHERE id = :id")
+    suspend fun markSyncedForBusiness(id: String, businessId: String, syncState: SyncState = SyncState.SYNCED)
+
     @Query("DELETE FROM transaction_limits WHERE id = :id")
     suspend fun deleteById(id: String)
+}
+
+@Dao
+interface AuditLogDao {
+    @Query("SELECT * FROM audit_logs WHERE businessId = :businessId ORDER BY timestampMillis DESC LIMIT 100")
+    fun observeAuditLogs(businessId: String): Flow<List<AuditLogEntity>>
+
+    @Query("SELECT * FROM audit_logs WHERE (businessId = :businessId OR businessId = 'local') AND syncState != 'SYNCED'")
+    suspend fun getUnsyncedAuditLogs(businessId: String): List<AuditLogEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAuditLog(log: AuditLogEntity)
+
+    @Query("UPDATE audit_logs SET syncState = :syncState, businessId = :businessId WHERE id = :id")
+    suspend fun markSyncedForBusiness(id: String, businessId: String, syncState: SyncState = SyncState.SYNCED)
+}
+
+@Dao
+interface BackupRecordDao {
+    @Query("SELECT * FROM backup_records ORDER BY timestampMillis DESC LIMIT 50")
+    fun observeBackups(): Flow<List<BackupRecordEntity>>
+
+    @Query("SELECT * FROM backup_records ORDER BY timestampMillis DESC LIMIT 50")
+    suspend fun getBackupsOnce(): List<BackupRecordEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBackup(record: BackupRecordEntity)
 }
 

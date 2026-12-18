@@ -57,6 +57,9 @@ class ProfileActivity : AppCompatActivity() {
         binding.appLockSettingsButton.setOnClickListener {
             startActivity(Intent(this, LockSettingsActivity::class.java))
         }
+        binding.syncBackupButton.setOnClickListener {
+            startActivity(Intent(this, SyncBackupActivity::class.java))
+        }
         binding.addOrJoinBusinessButton.setOnClickListener {
             startActivity(Intent(this, BusinessSetupActivity::class.java))
         }

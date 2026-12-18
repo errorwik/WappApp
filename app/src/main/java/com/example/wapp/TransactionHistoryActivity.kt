@@ -10,6 +10,7 @@ import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.SearchView
@@ -27,7 +28,9 @@ import com.example.wapp.data.repository.TransactionRepository.StatusFilter
 import com.example.wapp.data.repository.TransactionRepository.Companion.computeSummary
 import com.example.wapp.data.repository.TransactionRepository.Companion.filterTransactions
 import com.example.wapp.databinding.ActivityTransactionHistoryBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -44,8 +47,34 @@ class TransactionHistoryActivity : AppCompatActivity() {
     }
 
     private var allTransactions: List<TransactionRecord> = emptyList()
+    private var currentFilteredTransactions: List<TransactionRecord> = emptyList()
     private var currentStatusFilter = StatusFilter.ALL
     private var currentDateFilter = DateRangeFilter.ALL_TIME
+
+    private val exportCsvLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val records = currentFilteredTransactions
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ReportExportGenerator.writeCsvToUri(this@TransactionHistoryActivity, uri, records)
+            }
+            result.onSuccess { count ->
+                Toast.makeText(
+                    this@TransactionHistoryActivity,
+                    getString(R.string.export_csv_saved, count),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }.onFailure { err ->
+                Toast.makeText(
+                    this@TransactionHistoryActivity,
+                    getString(R.string.export_error, err.localizedMessage ?: "CSV write error"),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -65,20 +94,29 @@ class TransactionHistoryActivity : AppCompatActivity() {
         binding.topAppBar.setNavigationOnClickListener { finish() }
         updateMenuVisibilityForRole()
         binding.topAppBar.setOnMenuItemClickListener { item ->
-            if (item.itemId == R.id.action_clear_history) {
-                val session = app.container.sessionPrefs.getCachedSession()
-                if (session != null && session.role != BusinessRole.ADMIN) {
-                    Toast.makeText(
-                        this,
-                        getString(R.string.clear_history_admin_only),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                } else {
-                    confirmClearHistory()
+            when (item.itemId) {
+                R.id.action_export_csv -> {
+                    exportCsvLauncher.launch("wapp_filtered_history_${System.currentTimeMillis()}.csv")
+                    true
                 }
-                true
-            } else {
-                false
+                R.id.action_open_reports -> {
+                    startActivity(Intent(this, ReportsActivity::class.java))
+                    true
+                }
+                R.id.action_clear_history -> {
+                    val session = app.container.sessionPrefs.getCachedSession()
+                    if (session != null && session.role != BusinessRole.ADMIN) {
+                        Toast.makeText(
+                            this,
+                            getString(R.string.clear_history_admin_only),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        confirmClearHistory()
+                    }
+                    true
+                }
+                else -> false
             }
         }
 
@@ -161,6 +199,7 @@ class TransactionHistoryActivity : AppCompatActivity() {
             statusFilter = currentStatusFilter,
             dateFilter = currentDateFilter
         )
+        currentFilteredTransactions = filtered
         val summary = computeSummary(filtered)
         binding.historySummaryText.text = getString(
             R.string.history_summary_format,

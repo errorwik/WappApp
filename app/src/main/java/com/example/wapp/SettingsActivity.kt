@@ -47,6 +47,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.appLockSettingsButton.setOnClickListener {
             startActivity(Intent(this, LockSettingsActivity::class.java))
         }
+        binding.helpGuideButton.setOnClickListener {
+            startActivity(Intent(this, HelpGuideActivity::class.java))
+        }
     }
 
     override fun onResume() {

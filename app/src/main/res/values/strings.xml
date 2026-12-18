@@ -329,4 +329,67 @@
     <string name="add_step_dialog_title">Add USSD Step</string>
     <string name="edit_step_dialog_title">Edit USSD Step</string>
     <string name="label_step_value">Step Value / Option (e.g. 1, 3, &lt;amount&gt;)</string>
+
+    <!-- Phase 6: Reports, CSV/PDF Exports, Cloud Sync & Local Backup -->
+    <string name="menu_reports">Reports &amp; Exports</string>
+    <string name="menu_sync_backup">Sync &amp; Backup</string>
+    <string name="menu_export_csv">Export Filtered CSV</string>
+    <string name="btn_sync_backup">Sync &amp; Backup</string>
+
+    <string name="reports_title">Reports &amp; Analytics</string>
+    <string name="reports_subtitle">Period KPIs, transaction breakdowns, and zero-permission CSV / A4 PDF exports.</string>
+    <string name="report_period_today">Today</string>
+    <string name="report_period_week">This Week</string>
+    <string name="report_period_month">This Month</string>
+    <string name="report_period_all">All Time</string>
+    <string name="report_kpi_volume">Successful Volume</string>
+    <string name="report_kpi_counts_format">Total: %1$d · Success: %2$d · Failed: %3$d · Pending/Unknown: %4$d</string>
+    <string name="report_by_type_heading">Breakdown by Transaction Type</string>
+    <string name="report_by_operator_heading">Breakdown by Operator</string>
+    <string name="empty_report_period">No transactions recorded for this period.</string>
+    <string name="btn_export_csv">Save CSV File</string>
+    <string name="btn_share_csv">Share CSV</string>
+    <string name="btn_export_report_pdf">Share / Print A4 PDF</string>
+    <string name="export_csv_saved">Exported %1$d transaction(s) to CSV</string>
+    <string name="export_error">Export failed: %1$s</string>
+    <string name="share_report_chooser">Share Wapp Report</string>
+
+    <string name="sync_backup_title">Sync &amp; Backup</string>
+    <string name="sync_backup_subtitle">Sync workspace data to Firestore and manage portable local JSON backups without PINs.</string>
+    <string name="sync_status_heading">Cloud Sync</string>
+    <string name="sync_workspace_local">Local workspace · Sign in with Google &amp; join a Business to sync to cloud</string>
+    <string name="sync_pending_format">Pending sync: %1$d tx · %2$d flows · %3$d contacts · %4$d limits · %5$d logs</string>
+    <string name="btn_sync_now">Sync Now</string>
+    <string name="sync_in_progress">Syncing with Firestore…</string>
+    <string name="sync_success_format">Sync complete: pushed %1$d, pulled %2$d</string>
+    <string name="sync_failed_format">Sync issue: %1$s</string>
+    <string name="backup_section_heading">Local JSON Backup &amp; Restore</string>
+    <string name="backup_section_helper">Backups include workflows, contacts, limits, and transactions. MoMo PINs and App Lock passcodes are never exported.</string>
+    <string name="btn_export_json_backup">Save JSON Backup</string>
+    <string name="btn_share_json_backup">Share JSON Backup</string>
+    <string name="btn_restore_json_backup">Restore from JSON</string>
+    <string name="backup_saved_format">Backup saved (%1$d total records)</string>
+    <string name="restore_confirm_title">Restore JSON Backup?</string>
+    <string name="restore_confirm_message">Merge workflows, contacts, limits, and transactions from this JSON snapshot? Newer local records are preserved.</string>
+    <string name="restore_success_format">Restored %1$d records (%2$d tx, %3$d flows, %4$d contacts, %5$d limits)</string>
+    <string name="backup_history_heading">Recent Sync &amp; Backup History</string>
+    <string name="empty_backup_history">No sync or backup runs recorded yet.</string>
+    <string name="sync_audit_heading">Recent Audit Trail</string>
+    <string name="empty_audit_logs">No audit log entries recorded yet.</string>
+
+    <!-- Phase 7: In-App Setup & User Guide -->
+    <string name="menu_help_guide">Setup &amp; User Guide</string>
+    <string name="btn_help_guide">Setup &amp; User Guide</string>
+    <string name="help_guide_title">Setup &amp; User Guide</string>
+    <string name="help_guide_subtitle">Everything needed to configure Wapp on a physical Android phone and run MoMo transactions safely.</string>
+    <string name="help_sec_accessibility_title">1. Accessibility &amp; *171# Setup (Android 13+)</string>
+    <string name="help_sec_accessibility_body">• Allow Phone Call &amp; Phone State permissions so Wapp can dial *171# on SIM 1 or SIM 2.\n• If installed from an APK on Android 13+, open App Info → 3-dot menu (top right) → Allow restricted settings.\n• Open Accessibility Settings → enable Wapp USSD Automation.\n• Security guarantee: Wapp automatically pauses at &lt;pin&gt; and &lt;manual&gt; prompts and never reads, logs, or syncs your MoMo PIN.</string>
+    <string name="help_sec_transactions_title">2. Running Transactions &amp; Manual Takeover</string>
+    <string name="help_sec_transactions_body">• Enter a valid amount in GHS and Ghana number (0XXXXXXXXX or +233XXXXXXXXX) or Merchant ID (4–12 digits).\n• Review the confirmation dialog before dialing. Duplicate transactions within 10 minutes trigger an extra confirmation.\n• Use Manual Takeover or Cancel Session anytime during an active USSD prompt.\n• If a network response times out or looks unclear (UNKNOWN), open History → tap the record → verify whether to Mark Successful or Mark Failed.</string>
+    <string name="help_sec_workflows_title">3. Custom USSD, Contacts &amp; Limits</string>
+    <string name="help_sec_workflows_body">• Contacts: Save customer and merchant numbers once, then pick or autocomplete them on the home screen.\n• Custom USSD: Use placeholders &lt;phoneNumber&gt;, &lt;amount&gt;, &lt;reference&gt;, &lt;pin&gt;, and &lt;manual&gt;. Always run Dry Run (No Dial) before saving.\n• Limits: Set per-transaction, daily, weekly, and monthly GHS caps in Settings → Limits, choosing either Warn or Hard Block enforcement.</string>
+    <string name="help_sec_team_sync_title">4. Business Workspaces, Sync &amp; Exports</string>
+    <string name="help_sec_team_sync_body">• Sign in with Google to create a Business workspace (Admin) or accept an invite (Operator). Operators can be restricted by permission.\n• Enable App Lock &amp; Biometric Unlock under Account &amp; Business → App Lock &amp; Security.\n• Use Sync &amp; Backup to push/pull Firestore workspace data or export/restore local JSON snapshots (zero PIN data included).\n• Use Reports &amp; Exports for Today, Weekly, Monthly, or All-Time KPIs plus CSV and A4 PDF sharing.</string>
+    <string name="btn_open_accessibility">Open Accessibility Settings</string>
+    <string name="btn_open_app_info">Open App Info (Restricted Settings)</string>
 </resources>

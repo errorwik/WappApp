@@ -2,11 +2,13 @@ package com.example.wapp
 
 import android.app.Application
 import android.content.Context
+import com.example.wapp.data.backup.BackupManager
 import com.example.wapp.data.local.LegacyDataMigrator
 import com.example.wapp.data.local.SessionPreferences
 import com.example.wapp.data.local.WappDatabase
 import com.example.wapp.data.remote.AuthRepository
 import com.example.wapp.data.remote.BusinessRepository
+import com.example.wapp.data.remote.CloudSyncRepository
 import com.example.wapp.data.repository.ContactRepository
 import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.data.repository.TransactionRepository
@@ -65,6 +67,30 @@ class AppContainer(context: Context) {
             userDao = database.userDao(),
             businessDao = database.businessDao(),
             membershipDao = database.membershipDao(),
+            sessionPrefs = sessionPrefs
+        )
+    }
+
+    val backupManager: BackupManager by lazy {
+        BackupManager(
+            workflowDao = database.workflowDao(),
+            contactDao = database.contactDao(),
+            limitDao = database.limitDao(),
+            transactionDao = database.transactionDao(),
+            backupRecordDao = database.backupRecordDao(),
+            auditLogDao = database.auditLogDao()
+        )
+    }
+
+    val cloudSyncRepository: CloudSyncRepository by lazy {
+        CloudSyncRepository(
+            db = firestore,
+            transactionDao = database.transactionDao(),
+            workflowDao = database.workflowDao(),
+            contactDao = database.contactDao(),
+            limitDao = database.limitDao(),
+            auditLogDao = database.auditLogDao(),
+            backupRecordDao = database.backupRecordDao(),
             sessionPrefs = sessionPrefs
         )
     }

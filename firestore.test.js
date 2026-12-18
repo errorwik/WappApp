@@ -419,3 +419,188 @@ test("Invites & RBAC: Admin invites Operator; Operator accepts atomically; Opera
       .delete()
   );
 });
+
+test("Phase 6 Business Sync: active members sync scoped data; outsiders & unauthorized operators denied; PIN field rejected", async () => {
+  const aliceDb = verifiedCtx(ALICE_UID, ALICE_EMAIL);
+  const bobDb = verifiedCtx(BOB_UID, BOB_EMAIL);
+  const outsiderDb = verifiedCtx("outsider_999", "outsider@wapp.gh");
+  const past = new Date(Date.now() - 5000);
+
+  // Seed business + Admin Alice + Active Operator Bob (canRunTransactions + canViewHistory, NOT settings/custom USSD)
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const adminCtx = ctx.firestore();
+    await adminCtx.collection("businesses").doc(BIZ_ID).set({
+      name: "Accra Agent Hub",
+      ownerUid: ALICE_UID,
+      adminUids: [ALICE_UID],
+      createdAt: past,
+      updatedAt: past,
+    });
+    await adminCtx.collection("businesses").doc(BIZ_ID).collection("members").doc(ALICE_UID).set({
+      businessId: BIZ_ID,
+      uid: ALICE_UID,
+      email: ALICE_EMAIL,
+      displayName: "Alice",
+      role: "ADMIN",
+      permissions: ADMIN_PERMS,
+      active: true,
+      adminUids: [ALICE_UID],
+      createdAt: past,
+      updatedAt: past,
+    });
+    await adminCtx.collection("businesses").doc(BIZ_ID).collection("members").doc(BOB_UID).set({
+      businessId: BIZ_ID,
+      uid: BOB_UID,
+      email: BOB_EMAIL,
+      displayName: "Bob",
+      role: "OPERATOR",
+      permissions: DEFAULT_PERMS,
+      active: true,
+      adminUids: [ALICE_UID],
+      createdAt: past,
+      updatedAt: past,
+    });
+  });
+
+  // 1. Transactions: Bob can create & list his own transaction
+  await assertSucceeds(
+    bobDb.collection("businesses").doc(BIZ_ID).collection("transactions").doc("tx_1").set({
+      businessId: BIZ_ID,
+      operatorUid: BOB_UID,
+      type: "Cash In",
+      number: "0244123456",
+      amountPesewas: 15000,
+      reference: "TXN881",
+      simSlot: 0,
+      network: "MTN Ghana",
+      description: "Cash In 150.00",
+      status: "SUCCESS",
+      responseText: "Completed",
+      timestampMillis: Date.now() - 2000,
+      clientUpdatedAtMillis: Date.now() - 1000,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("businesses").doc(BIZ_ID).collection("transactions").get()
+  );
+
+  // Outsider cannot read or write transactions
+  await assertFails(
+    outsiderDb.collection("businesses").doc(BIZ_ID).collection("transactions").get()
+  );
+
+  // Storing a forbidden PIN field is strictly rejected
+  await assertFails(
+    aliceDb.collection("businesses").doc(BIZ_ID).collection("transactions").doc("tx_pin").set({
+      businessId: BIZ_ID,
+      operatorUid: ALICE_UID,
+      type: "Cash In",
+      number: "0244123456",
+      amountPesewas: 1000,
+      pin: "1234",
+      simSlot: 0,
+      network: "MTN Ghana",
+      description: "Bad PIN tx",
+      status: "SUCCESS",
+      responseText: "OK",
+      timestampMillis: Date.now() - 2000,
+      clientUpdatedAtMillis: Date.now() - 1000,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // 2. Workflows & Limits: Admin succeeds, Operator without permission is denied
+  await assertSucceeds(
+    aliceDb.collection("businesses").doc(BIZ_ID).collection("workflows").doc("wf_1").set({
+      businessId: BIZ_ID,
+      name: "Agent Float",
+      ussdCode: "*171#",
+      stepsString: "6, 1, <pin>",
+      simSlot: 0,
+      stepByStep: true,
+      systemDefault: false,
+      transactionType: "CUSTOM",
+      version: 1,
+      clientUpdatedAtMillis: Date.now() - 1000,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertFails(
+    bobDb.collection("businesses").doc(BIZ_ID).collection("workflows").doc("wf_2").set({
+      businessId: BIZ_ID,
+      name: "Unauthorized Flow",
+      ussdCode: "*171#",
+      stepsString: "1, <pin>",
+      simSlot: 0,
+      stepByStep: true,
+      systemDefault: false,
+      transactionType: "CUSTOM",
+      version: 1,
+      clientUpdatedAtMillis: Date.now() - 1000,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("businesses").doc(BIZ_ID).collection("limits").doc("lim_cash_in").set({
+      businessId: BIZ_ID,
+      transactionType: "Cash In",
+      perTransactionMaxPesewas: 50000,
+      dailyMaxPesewas: 200000,
+      weeklyMaxPesewas: 0,
+      monthlyMaxPesewas: 0,
+      enforcementMode: "BLOCK",
+      clientUpdatedAtMillis: Date.now() - 1000,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertFails(
+    bobDb.collection("businesses").doc(BIZ_ID).collection("limits").doc("lim_cash_in").update({
+      enforcementMode: "WARN",
+      clientUpdatedAtMillis: Date.now(),
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // 3. Contacts: both Admin and active Operator can sync contacts; outsider denied
+  await assertSucceeds(
+    bobDb.collection("businesses").doc(BIZ_ID).collection("contacts").doc("c_1").set({
+      businessId: BIZ_ID,
+      name: "Kwame Customer",
+      phone: "0244123456",
+      description: "Regular",
+      clientUpdatedAtMillis: Date.now() - 1000,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertFails(outsiderDb.collection("businesses").doc(BIZ_ID).collection("contacts").get());
+
+  // 4. Audit logs: append-only (members create own log, only Admin reads, nobody updates/deletes)
+  await assertSucceeds(
+    bobDb.collection("businesses").doc(BIZ_ID).collection("auditLogs").doc("log_1").set({
+      businessId: BIZ_ID,
+      actorUid: BOB_UID,
+      action: "SYNC_RUN",
+      targetType: "BUSINESS",
+      targetId: BIZ_ID,
+      previousValue: "",
+      newValue: "Synced 1 tx",
+      note: "Operator sync",
+      timestampMillis: Date.now() - 1000,
+      createdAt: past,
+    })
+  );
+  await assertSucceeds(aliceDb.collection("businesses").doc(BIZ_ID).collection("auditLogs").get());
+  await assertFails(bobDb.collection("businesses").doc(BIZ_ID).collection("auditLogs").get());
+  await assertFails(
+    aliceDb.collection("businesses").doc(BIZ_ID).collection("auditLogs").doc("log_1").delete()
+  );
+});
+

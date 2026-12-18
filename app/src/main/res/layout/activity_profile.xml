@@ -126,6 +126,14 @@
                 android:text="@string/btn_app_lock_settings" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/sync_backup_button"
+                style="@style/Widget.Wapp.Button.Outlined"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:text="@string/btn_sync_backup" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/add_or_join_business_button"
                 style="@style/Widget.Wapp.Button.Outlined"
                 android:layout_width="match_parent"

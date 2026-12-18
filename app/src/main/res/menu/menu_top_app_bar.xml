@@ -6,6 +6,14 @@
         android:title="@string/menu_history"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/action_reports"
+        android:title="@string/menu_reports"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_sync_backup"
+        android:title="@string/menu_sync_backup"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_contacts"
         android:title="@string/menu_contacts"
         app:showAsAction="never" />
@@ -20,5 +28,9 @@
     <item
         android:id="@+id/action_settings"
         android:title="@string/menu_settings"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_help_guide"
+        android:title="@string/menu_help_guide"
         app:showAsAction="never" />
 </menu>

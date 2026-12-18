@@ -68,6 +68,16 @@ service cloud.firestore {
              get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data.role == 'ADMIN';
     }
 
+    function isActiveBusinessMember(businessId) {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data.active == true;
+    }
+
+    function memberPermissions(businessId) {
+      return get(/databases/$(database)/documents/businesses/$(businessId)/members/$(request.auth.uid)).data.permissions;
+    }
+
     // --- ENTITY VALIDATION HELPERS ---
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'fullName', 'emailVerified', 'createdAt', 'updatedAt']) &&
@@ -136,6 +146,90 @@ service cloud.firestore {
              (!('acceptedByUid' in data) || isValidId(data.acceptedByUid)) &&
              isTimestampValid(data.createdAt) &&
              isTimestampValid(data.updatedAt);
+    }
+
+    function isValidTransaction(data, businessId) {
+      return data.keys().hasAll(['businessId', 'operatorUid', 'type', 'number', 'amountPesewas', 'simSlot', 'network', 'description', 'status', 'responseText', 'timestampMillis', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['businessId', 'operatorUid', 'type', 'number', 'amountPesewas', 'reference', 'simSlot', 'network', 'description', 'status', 'responseText', 'timestampMillis', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.businessId == businessId &&
+             isValidId(data.businessId) &&
+             isValidId(data.operatorUid) &&
+             data.type is string && data.type.size() >= 1 && data.type.size() <= 60 &&
+             data.number is string && data.number.size() <= 40 &&
+             data.amountPesewas is int && data.amountPesewas >= 0 &&
+             (!('reference' in data) || (data.reference is string && data.reference.size() <= 80)) &&
+             data.simSlot is int && data.simSlot >= 0 && data.simSlot <= 1 &&
+             data.network is string && data.network.size() >= 1 && data.network.size() <= 40 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.status in ['PENDING', 'PROCESSING', 'SUCCESS', 'FAILED', 'CANCELLED', 'UNKNOWN'] &&
+             data.responseText is string && data.responseText.size() <= 1000 &&
+             data.timestampMillis is int && data.timestampMillis > 0 &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis > 0 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidWorkflow(data, businessId) {
+      return data.keys().hasAll(['businessId', 'name', 'ussdCode', 'stepsString', 'simSlot', 'stepByStep', 'systemDefault', 'transactionType', 'version', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['businessId', 'name', 'ussdCode', 'stepsString', 'simSlot', 'stepByStep', 'systemDefault', 'transactionType', 'version', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.businessId == businessId &&
+             isValidId(data.businessId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.ussdCode is string && data.ussdCode.size() >= 1 && data.ussdCode.size() <= 32 &&
+             data.stepsString is string && data.stepsString.size() >= 1 && data.stepsString.size() <= 500 &&
+             data.simSlot is int && data.simSlot >= 0 && data.simSlot <= 1 &&
+             data.stepByStep is bool &&
+             data.systemDefault is bool &&
+             data.transactionType is string && data.transactionType.size() >= 1 && data.transactionType.size() <= 40 &&
+             data.version is int && data.version >= 1 &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis > 0 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidContact(data, businessId) {
+      return data.keys().hasAll(['businessId', 'name', 'phone', 'description', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['businessId', 'name', 'phone', 'description', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.businessId == businessId &&
+             isValidId(data.businessId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.phone is string && data.phone.size() >= 3 && data.phone.size() <= 32 &&
+             data.description is string && data.description.size() <= 200 &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis > 0 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidLimit(data, businessId) {
+      return data.keys().hasAll(['businessId', 'transactionType', 'perTransactionMaxPesewas', 'dailyMaxPesewas', 'weeklyMaxPesewas', 'monthlyMaxPesewas', 'enforcementMode', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['businessId', 'transactionType', 'perTransactionMaxPesewas', 'dailyMaxPesewas', 'weeklyMaxPesewas', 'monthlyMaxPesewas', 'enforcementMode', 'clientUpdatedAtMillis', 'createdAt', 'updatedAt']) &&
+             data.businessId == businessId &&
+             isValidId(data.businessId) &&
+             data.transactionType is string && data.transactionType.size() >= 1 && data.transactionType.size() <= 40 &&
+             data.perTransactionMaxPesewas is int && data.perTransactionMaxPesewas >= 0 &&
+             data.dailyMaxPesewas is int && data.dailyMaxPesewas >= 0 &&
+             data.weeklyMaxPesewas is int && data.weeklyMaxPesewas >= 0 &&
+             data.monthlyMaxPesewas is int && data.monthlyMaxPesewas >= 0 &&
+             data.enforcementMode in ['WARN', 'BLOCK'] &&
+             data.clientUpdatedAtMillis is int && data.clientUpdatedAtMillis > 0 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, businessId) {
+      return data.keys().hasAll(['businessId', 'actorUid', 'action', 'targetType', 'targetId', 'previousValue', 'newValue', 'note', 'timestampMillis', 'createdAt']) &&
+             data.keys().hasOnly(['businessId', 'actorUid', 'action', 'targetType', 'targetId', 'previousValue', 'newValue', 'note', 'timestampMillis', 'createdAt']) &&
+             data.businessId == businessId &&
+             isValidId(data.businessId) &&
+             isValidId(data.actorUid) &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+             data.targetType is string && data.targetType.size() >= 1 && data.targetType.size() <= 60 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.previousValue is string && data.previousValue.size() <= 500 &&
+             data.newValue is string && data.newValue.size() <= 500 &&
+             data.note is string && data.note.size() <= 300 &&
+             data.timestampMillis is int && data.timestampMillis > 0 &&
+             isTimestampValid(data.createdAt);
     }
 
     // --- 1. USERS (OWNER-ONLY PII ISOLATION; NO ROLE FIELDS) ---
@@ -292,6 +386,99 @@ service cloud.firestore {
                          isValidId(memberUid) &&
                          isBusinessAdmin(businessId) &&
                          memberUid != get(/databases/$(database)/documents/businesses/$(businessId)).data.ownerUid;
+      }
+
+      // --- 2b. BUSINESS SYNC SUBCOLLECTIONS ---
+      match /transactions/{transactionId} {
+        allow get, list: if isValidId(businessId) &&
+                              isActiveBusinessMember(businessId) &&
+                              (isBusinessAdmin(businessId) || memberPermissions(businessId).canViewHistory == true);
+
+        allow create: if isValidId(businessId) &&
+                         isValidId(transactionId) &&
+                         isActiveBusinessMember(businessId) &&
+                         isValidTransaction(incoming(), businessId) &&
+                         (isBusinessAdmin(businessId) || incoming().operatorUid == request.auth.uid);
+
+        allow update: if isValidId(businessId) &&
+                         isValidId(transactionId) &&
+                         isActiveBusinessMember(businessId) &&
+                         isValidTransaction(incoming(), businessId) &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().operatorUid == existing().operatorUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isBusinessAdmin(businessId) || existing().operatorUid == request.auth.uid);
+
+        allow delete: if isValidId(businessId) && isValidId(transactionId) && isBusinessAdmin(businessId);
+      }
+
+      match /workflows/{workflowId} {
+        allow get, list: if isValidId(businessId) && isActiveBusinessMember(businessId);
+
+        allow create: if isValidId(businessId) &&
+                         isValidId(workflowId) &&
+                         isValidWorkflow(incoming(), businessId) &&
+                         (isBusinessAdmin(businessId) || (isActiveBusinessMember(businessId) && memberPermissions(businessId).canEditCustomUssd == true));
+
+        allow update: if isValidId(businessId) &&
+                         isValidId(workflowId) &&
+                         isValidWorkflow(incoming(), businessId) &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isBusinessAdmin(businessId) || (isActiveBusinessMember(businessId) && memberPermissions(businessId).canEditCustomUssd == true));
+
+        allow delete: if isValidId(businessId) &&
+                         isValidId(workflowId) &&
+                         existing().systemDefault == false &&
+                         (isBusinessAdmin(businessId) || (isActiveBusinessMember(businessId) && memberPermissions(businessId).canEditCustomUssd == true));
+      }
+
+      match /contacts/{contactId} {
+        allow get, list: if isValidId(businessId) && isActiveBusinessMember(businessId);
+
+        allow create: if isValidId(businessId) &&
+                         isValidId(contactId) &&
+                         isActiveBusinessMember(businessId) &&
+                         isValidContact(incoming(), businessId);
+
+        allow update: if isValidId(businessId) &&
+                         isValidId(contactId) &&
+                         isActiveBusinessMember(businessId) &&
+                         isValidContact(incoming(), businessId) &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt;
+
+        allow delete: if isValidId(businessId) && isValidId(contactId) && isActiveBusinessMember(businessId);
+      }
+
+      match /limits/{limitId} {
+        allow get, list: if isValidId(businessId) && isActiveBusinessMember(businessId);
+
+        allow create: if isValidId(businessId) &&
+                         isValidId(limitId) &&
+                         isValidLimit(incoming(), businessId) &&
+                         (isBusinessAdmin(businessId) || (isActiveBusinessMember(businessId) && memberPermissions(businessId).canManageSettings == true));
+
+        allow update: if isValidId(businessId) &&
+                         isValidId(limitId) &&
+                         isValidLimit(incoming(), businessId) &&
+                         incoming().businessId == existing().businessId &&
+                         incoming().createdAt == existing().createdAt &&
+                         (isBusinessAdmin(businessId) || (isActiveBusinessMember(businessId) && memberPermissions(businessId).canManageSettings == true));
+
+        allow delete: if isValidId(businessId) && isValidId(limitId) && isBusinessAdmin(businessId);
+      }
+
+      match /auditLogs/{logId} {
+        allow get, list: if isValidId(businessId) && isBusinessAdmin(businessId);
+
+        allow create: if isValidId(businessId) &&
+                         isValidId(logId) &&
+                         isActiveBusinessMember(businessId) &&
+                         isValidAuditLog(incoming(), businessId) &&
+                         incoming().actorUid == request.auth.uid;
+
+        allow update, delete: if false;
       }
     }
 

@@ -90,6 +90,18 @@
             android:name=".LimitsActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ReportsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".SyncBackupActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".HelpGuideActivity"
+            android:exported="false" />
+
         <service
             android:name=".UssdAccessibilityService"
             android:exported="false"

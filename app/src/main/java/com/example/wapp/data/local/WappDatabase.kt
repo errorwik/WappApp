@@ -8,6 +8,8 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.wapp.data.local.dao.AppSettingsDao
+import com.example.wapp.data.local.dao.AuditLogDao
+import com.example.wapp.data.local.dao.BackupRecordDao
 import com.example.wapp.data.local.dao.BusinessDao
 import com.example.wapp.data.local.dao.ContactDao
 import com.example.wapp.data.local.dao.LimitDao
@@ -57,6 +59,8 @@ abstract class WappDatabase : RoomDatabase() {
     abstract fun userDao(): UserDao
     abstract fun businessDao(): BusinessDao
     abstract fun membershipDao(): MembershipDao
+    abstract fun auditLogDao(): AuditLogDao
+    abstract fun backupRecordDao(): BackupRecordDao
 
     companion object {
         const val DATABASE_NAME = "wapp.db"
