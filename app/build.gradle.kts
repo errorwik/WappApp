@@ -159,6 +159,8 @@ dependencies {
   implementation(libs.googleid)
   implementation(libs.kotlinx.coroutines.play.services)
   implementation(libs.androidx.biometric)
+  implementation(libs.play.services.auth)
+  implementation(libs.okhttp)
 
   testImplementation(libs.junit)
   testImplementation(libs.androidx.junit)

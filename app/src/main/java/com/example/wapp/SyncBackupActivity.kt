@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -20,6 +21,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.wapp.data.backup.BackupManager
 import com.example.wapp.data.local.entity.AuditLogEntity
 import com.example.wapp.data.local.entity.BackupRecordEntity
+import com.example.wapp.data.remote.GoogleDriveBackupService
 import com.example.wapp.databinding.ActivitySyncBackupBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -27,8 +29,32 @@ import kotlinx.coroutines.withContext
 
 class SyncBackupActivity : AppCompatActivity() {
 
+    private enum class PendingDriveAction {
+        BACKUP,
+        RESTORE
+    }
+
     private lateinit var binding: ActivitySyncBackupBinding
     private lateinit var app: WappApplication
+    private var pendingDriveAction: PendingDriveAction? = null
+
+    private val driveAuthLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val action = pendingDriveAction ?: return@registerForActivityResult
+        pendingDriveAction = null
+        val tokenResult = app.container.googleDriveBackupService
+            .extractTokenFromConsentResult(this, result.data)
+        tokenResult.onSuccess { token ->
+            executeDriveActionWithToken(action, token)
+        }.onFailure { err ->
+            setDriveBusy(false)
+            showDriveStatus(
+                getString(R.string.drive_sync_failed_format, err.localizedMessage ?: "Authorization cancelled"),
+                isError = true
+            )
+        }
+    }
 
     private val saveJsonLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -87,6 +113,7 @@ class SyncBackupActivity : AppCompatActivity() {
 
         setupActions()
         renderWorkspaceHeader()
+        renderDriveMetadata()
         refreshPendingCounts()
         observeHistoryAndAuditLogs()
     }
@@ -94,6 +121,7 @@ class SyncBackupActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderWorkspaceHeader()
+        renderDriveMetadata()
         refreshPendingCounts()
     }
 
@@ -109,6 +137,10 @@ class SyncBackupActivity : AppCompatActivity() {
         return businessId to actorUid
     }
 
+    private fun activeBusinessName(): String {
+        return app.container.sessionPrefs.getCachedSession()?.businessName ?: "Local Workspace"
+    }
+
     private fun renderWorkspaceHeader() {
         val session = app.container.sessionPrefs.getCachedSession()
         if (session != null) {
@@ -116,6 +148,23 @@ class SyncBackupActivity : AppCompatActivity() {
                 "Workspace: ${session.businessName} (${session.role.name})"
         } else {
             binding.syncWorkspaceText.text = getString(R.string.sync_workspace_local)
+        }
+    }
+
+    private fun renderDriveMetadata() {
+        val (businessId, _) = activeIds()
+        val meta = app.container.googleDriveBackupService.getLastDriveSyncMetadata(businessId)
+        if (meta == null) {
+            binding.driveLastSyncText.text = getString(R.string.drive_status_not_synced)
+        } else {
+            val formattedTime = ReceiptGenerator.formatTimestamp(meta.lastSyncedAtMillis)
+            val accountSuffix = if (meta.accountEmail.isNotBlank()) " · ${meta.accountEmail}" else ""
+            binding.driveLastSyncText.text = getString(
+                R.string.drive_status_last_synced,
+                formattedTime,
+                meta.lastRecordCount,
+                accountSuffix
+            )
         }
     }
 
@@ -138,6 +187,14 @@ class SyncBackupActivity : AppCompatActivity() {
     }
 
     private fun setupActions() {
+        binding.driveBackupButton.setOnClickListener {
+            startDriveAction(PendingDriveAction.BACKUP)
+        }
+
+        binding.driveRestoreButton.setOnClickListener {
+            startDriveAction(PendingDriveAction.RESTORE)
+        }
+
         binding.syncNowButton.setOnClickListener {
             binding.syncNowButton.isEnabled = false
             binding.syncStatusBannerText.visibility = View.VISIBLE
@@ -224,6 +281,187 @@ class SyncBackupActivity : AppCompatActivity() {
         binding.restoreJsonBackupButton.setOnClickListener {
             openJsonLauncher.launch(arrayOf("application/json", "*/*"))
         }
+    }
+
+    private fun startDriveAction(action: PendingDriveAction) {
+        setDriveBusy(true)
+        showDriveStatus(
+            getString(
+                if (action == PendingDriveAction.BACKUP) {
+                    R.string.drive_sync_in_progress
+                } else {
+                    R.string.drive_loading_backups
+                }
+            ),
+            isError = false,
+            isNeutral = true
+        )
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            when (val step = app.container.googleDriveBackupService.authorizeDriveAccess(this@SyncBackupActivity)) {
+                is GoogleDriveBackupService.DriveAuthStep.Authorized -> {
+                    executeDriveActionWithToken(action, step.accessToken)
+                }
+                is GoogleDriveBackupService.DriveAuthStep.ResolutionRequired -> {
+                    pendingDriveAction = action
+                    driveAuthLauncher.launch(
+                        IntentSenderRequest.Builder(step.pendingIntent.intentSender).build()
+                    )
+                }
+                is GoogleDriveBackupService.DriveAuthStep.Error -> {
+                    setDriveBusy(false)
+                    showDriveStatus(
+                        getString(R.string.drive_sync_failed_format, step.message),
+                        isError = true
+                    )
+                }
+            }
+        }
+    }
+
+    private fun executeDriveActionWithToken(action: PendingDriveAction, accessToken: String) {
+        val (businessId, actorUid) = activeIds()
+        val businessName = activeBusinessName()
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            when (action) {
+                PendingDriveAction.BACKUP -> {
+                    val res = app.container.googleDriveBackupService.syncWorkspaceToDrive(
+                        accessToken = accessToken,
+                        businessId = businessId,
+                        businessName = businessName,
+                        actorUid = actorUid
+                    )
+                    setDriveBusy(false)
+                    res.onSuccess { summary ->
+                        val msg = getString(
+                            R.string.drive_sync_success_format,
+                            summary.recordCount,
+                            summary.fileName
+                        )
+                        showDriveStatus(msg, isError = false)
+                        renderDriveMetadata()
+                        refreshPendingCounts()
+                        Toast.makeText(this@SyncBackupActivity, msg, Toast.LENGTH_SHORT).show()
+                    }.onFailure { err ->
+                        val msg = getString(
+                            R.string.drive_sync_failed_format,
+                            err.localizedMessage ?: "Google Drive sync failed"
+                        )
+                        showDriveStatus(msg, isError = true)
+                        Toast.makeText(this@SyncBackupActivity, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+                PendingDriveAction.RESTORE -> {
+                    val listRes = app.container.googleDriveBackupService.listBackupFiles(accessToken)
+                    setDriveBusy(false)
+                    listRes.onSuccess { files ->
+                        if (files.isEmpty()) {
+                            val msg = getString(R.string.drive_no_backups_found)
+                            showDriveStatus(msg, isError = false, isNeutral = true)
+                            Toast.makeText(this@SyncBackupActivity, msg, Toast.LENGTH_LONG).show()
+                        } else {
+                            showDriveBackupChooser(accessToken, files)
+                        }
+                    }.onFailure { err ->
+                        val msg = getString(
+                            R.string.drive_sync_failed_format,
+                            err.localizedMessage ?: "Could not read Google Drive backups"
+                        )
+                        showDriveStatus(msg, isError = true)
+                        Toast.makeText(this@SyncBackupActivity, msg, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showDriveBackupChooser(
+        accessToken: String,
+        files: List<GoogleDriveBackupService.DriveBackupFile>
+    ) {
+        if (files.size == 1) {
+            confirmDriveRestore(accessToken, files.first())
+            return
+        }
+        val labels = files.map { f ->
+            val modified = f.modifiedTime.take(19).replace("T", " ")
+            if (modified.isNotBlank()) "${f.name}\n$modified" else f.name
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle(R.string.drive_select_backup_title)
+            .setItems(labels) { _, which ->
+                confirmDriveRestore(accessToken, files[which])
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun confirmDriveRestore(
+        accessToken: String,
+        file: GoogleDriveBackupService.DriveBackupFile
+    ) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.drive_restore_confirm_title)
+            .setMessage(getString(R.string.drive_restore_confirm_message, file.name))
+            .setPositiveButton(R.string.yes) { _, _ ->
+                setDriveBusy(true)
+                showDriveStatus(getString(R.string.drive_restoring_backup), isError = false, isNeutral = true)
+                val (businessId, actorUid) = activeIds()
+                lifecycleScope.launch {
+                    app.ensureInitialized()
+                    val res = app.container.googleDriveBackupService.restoreFromDriveFile(
+                        accessToken = accessToken,
+                        file = file,
+                        targetBusinessId = businessId,
+                        actorUid = actorUid
+                    )
+                    setDriveBusy(false)
+                    when (res) {
+                        is BackupManager.RestoreResult.Success -> {
+                            val msg = getString(
+                                R.string.restore_success_format,
+                                res.restoredTotal,
+                                res.transactionsRestored,
+                                res.workflowsRestored,
+                                res.contactsRestored,
+                                res.limitsRestored
+                            )
+                            showDriveStatus(msg, isError = false)
+                            Toast.makeText(this@SyncBackupActivity, msg, Toast.LENGTH_LONG).show()
+                            refreshPendingCounts()
+                        }
+                        is BackupManager.RestoreResult.Error -> {
+                            val msg = getString(R.string.drive_sync_failed_format, res.message)
+                            showDriveStatus(msg, isError = true)
+                            Toast.makeText(this@SyncBackupActivity, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
+    }
+
+    private fun setDriveBusy(busy: Boolean) {
+        binding.driveBackupButton.isEnabled = !busy
+        binding.driveRestoreButton.isEnabled = !busy
+    }
+
+    private fun showDriveStatus(message: String, isError: Boolean, isNeutral: Boolean = false) {
+        binding.driveStatusBannerText.visibility = View.VISIBLE
+        binding.driveStatusBannerText.setTextColor(
+            ContextCompat.getColor(
+                this,
+                when {
+                    isError -> R.color.wapp_status_failed
+                    isNeutral -> R.color.wapp_text_secondary
+                    else -> R.color.wapp_status_success
+                }
+            )
+        )
+        binding.driveStatusBannerText.text = message
     }
 
     private fun confirmRestore(uri: Uri) {

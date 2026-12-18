@@ -20,13 +20,17 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.wapp.data.local.entity.ContactEntity
 import com.example.wapp.data.repository.ContactRepository
 import com.example.wapp.databinding.ActivityContactsBinding
 import com.example.wapp.databinding.DialogContactFormBinding
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ContactsActivity : AppCompatActivity() {
 
@@ -42,6 +46,7 @@ class ContactsActivity : AppCompatActivity() {
     private lateinit var adapter: ContactsAdapter
     private var allContacts: List<ContactEntity> = emptyList()
     private var pickerMode: Boolean = false
+    private var filterJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -68,6 +73,7 @@ class ContactsActivity : AppCompatActivity() {
         )
 
         binding.contactsRecyclerView.layoutManager = LinearLayoutManager(this)
+        binding.contactsRecyclerView.setHasFixedSize(true)
         binding.contactsRecyclerView.adapter = adapter
 
         binding.addContactButton.setOnClickListener {
@@ -116,8 +122,29 @@ class ContactsActivity : AppCompatActivity() {
     }
 
     private fun applyFilter(query: String) {
-        val filtered = app.container.contactRepository.filterContacts(allContacts, query)
-        adapter.submitList(filtered)
+        val snapshot = allContacts
+        filterJob?.cancel()
+        if (snapshot.size <= 150) {
+            val filtered = app.container.contactRepository.filterContacts(snapshot, query)
+            renderFilteredContacts(filtered, oldSnapshot = null, precomputedDiff = null)
+            return
+        }
+        val previousDisplayed = adapter.currentItems()
+        filterJob = lifecycleScope.launch {
+            val (filtered, diff) = withContext(Dispatchers.Default) {
+                val list = app.container.contactRepository.filterContacts(snapshot, query)
+                list to DiffUtil.calculateDiff(ContactDiffCallback(previousDisplayed, list), false)
+            }
+            renderFilteredContacts(filtered, oldSnapshot = previousDisplayed, precomputedDiff = diff)
+        }
+    }
+
+    private fun renderFilteredContacts(
+        filtered: List<ContactEntity>,
+        oldSnapshot: List<ContactEntity>?,
+        precomputedDiff: DiffUtil.DiffResult?
+    ) {
+        adapter.submitItems(filtered, oldSnapshot, precomputedDiff)
         binding.emptyStateLayout.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         binding.contactsRecyclerView.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
     }
@@ -217,6 +244,20 @@ class ContactsActivity : AppCompatActivity() {
             .show()
     }
 
+    private class ContactDiffCallback(
+        private val oldList: List<ContactEntity>,
+        private val newList: List<ContactEntity>
+    ) : DiffUtil.Callback() {
+        override fun getOldListSize(): Int = oldList.size
+        override fun getNewListSize(): Int = newList.size
+        override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+            return oldList[oldItemPosition].id == newList[newItemPosition].id
+        }
+        override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+            return oldList[oldItemPosition] == newList[newItemPosition]
+        }
+    }
+
     private class ContactsAdapter(
         private val onUse: (ContactEntity) -> Unit,
         private val onEdit: (ContactEntity) -> Unit,
@@ -225,10 +266,23 @@ class ContactsActivity : AppCompatActivity() {
 
         private var items: List<ContactEntity> = emptyList()
 
-        fun submitList(newItems: List<ContactEntity>) {
+        fun currentItems(): List<ContactEntity> = items
+
+        fun submitItems(
+            newItems: List<ContactEntity>,
+            oldSnapshot: List<ContactEntity>?,
+            precomputedDiff: DiffUtil.DiffResult?
+        ) {
+            val diff = if (precomputedDiff != null && oldSnapshot === items) {
+                precomputedDiff
+            } else {
+                DiffUtil.calculateDiff(ContactDiffCallback(items, newItems), false)
+            }
             items = newItems
-            notifyDataSetChanged()
+            diff.dispatchUpdatesTo(this)
         }
+
+        override fun getItemCount(): Int = items.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ContactViewHolder {
             val view = LayoutInflater.from(parent.context)
@@ -252,8 +306,6 @@ class ContactsActivity : AppCompatActivity() {
             holder.editButton.setOnClickListener { onEdit(item) }
             holder.deleteButton.setOnClickListener { onDelete(item) }
         }
-
-        override fun getItemCount(): Int = items.size
 
         class ContactViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val name: TextView = view.findViewById(R.id.contact_name)

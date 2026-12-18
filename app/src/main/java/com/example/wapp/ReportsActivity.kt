@@ -30,6 +30,7 @@ class ReportsActivity : AppCompatActivity() {
     private var currentPeriod: ReportsRepository.ReportPeriod = ReportsRepository.ReportPeriod.TODAY
     private var currentSummary: ReportsRepository.BusinessReportSummary =
         ReportsRepository.buildReport(emptyList(), ReportsRepository.ReportPeriod.TODAY)
+    private var reportJob: kotlinx.coroutines.Job? = null
 
     private val saveCsvLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
@@ -168,7 +169,22 @@ class ReportsActivity : AppCompatActivity() {
     }
 
     private fun renderReport() {
-        val summary = ReportsRepository.buildReport(allTransactions, currentPeriod)
+        val snapshot = allTransactions
+        val period = currentPeriod
+        reportJob?.cancel()
+        if (snapshot.size <= 150) {
+            bindReportSummary(ReportsRepository.buildReport(snapshot, period))
+            return
+        }
+        reportJob = lifecycleScope.launch {
+            val summary = withContext(Dispatchers.Default) {
+                ReportsRepository.buildReport(snapshot, period)
+            }
+            bindReportSummary(summary)
+        }
+    }
+
+    private fun bindReportSummary(summary: ReportsRepository.BusinessReportSummary) {
         currentSummary = summary
 
         binding.reportVolumeText.text =

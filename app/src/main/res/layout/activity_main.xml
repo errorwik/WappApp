@@ -93,7 +93,7 @@
                             android:id="@+id/phone_edit"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:completionThreshold="1"
+                            android:completionThreshold="5"
                             android:digits="0123456789+"
                             android:dropDownVerticalOffset="6dp"
                             android:dropDownWidth="match_parent"

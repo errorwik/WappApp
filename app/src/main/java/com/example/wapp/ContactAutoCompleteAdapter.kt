@@ -18,12 +18,16 @@ data class PhoneSuggestionItem(
     val title: String,
     val subtitle: String,
     val isContact: Boolean,
-    val lastUsedMillis: Long
+    val lastUsedMillis: Long,
+    internal val normalizedPhone: String = ContactAutoCompleteAdapter.normalizeKey(phone),
+    internal val phoneLower: String = phone.lowercase(),
+    internal val subtitleLower: String = subtitle.lowercase()
 )
 
 /**
- * Autocomplete adapter combining saved Contacts and recently inputted phone/merchant numbers.
- * Displays up to 5 best matches (prioritizing prefix matches & recent usage) using a Google Pay-style row.
+ * High-speed autocomplete adapter combining saved Contacts and entered phone/merchant numbers.
+ * Never shows recent numbers when the input is empty or below 5 characters; only performs lookup
+ * starting at the 5th entered character so operators can tap to complete the field.
  */
 class ContactAutoCompleteAdapter(
     context: Context
@@ -31,61 +35,34 @@ class ContactAutoCompleteAdapter(
 
     private var contacts: List<ContactEntity> = emptyList()
     private var recentNumbers: List<RecentNumberEntry> = emptyList()
+    @Volatile
     private var mergedSuggestions: List<PhoneSuggestionItem> = emptyList()
     private var filtered: List<PhoneSuggestionItem> = emptyList()
+    private var lastQuery: String = ""
 
     fun updateContacts(newContacts: List<ContactEntity>) {
         contacts = newContacts
-        rebuildSuggestions()
+        setMergedSuggestions(buildMergedSuggestions(contacts, recentNumbers))
     }
 
     fun updateRecentNumbers(newRecent: List<RecentNumberEntry>) {
         recentNumbers = newRecent
-        rebuildSuggestions()
+        setMergedSuggestions(buildMergedSuggestions(contacts, recentNumbers))
     }
 
-    private fun rebuildSuggestions() {
-        val recentByPhone = recentNumbers.associateBy { normalizeKey(it.phone) }
-        val byPhone = linkedMapOf<String, PhoneSuggestionItem>()
+    fun updateData(newContacts: List<ContactEntity>, newRecent: List<RecentNumberEntry>) {
+        contacts = newContacts
+        recentNumbers = newRecent
+        setMergedSuggestions(buildMergedSuggestions(newContacts, newRecent))
+    }
 
-        // Add recent numbers first (most recent order)
-        for (entry in recentNumbers.sortedByDescending { it.lastUsedMillis }) {
-            val key = normalizeKey(entry.phone)
-            if (!byPhone.containsKey(key)) {
-                val subtitle = entry.label.ifBlank { "Recently entered" }
-                byPhone[key] = PhoneSuggestionItem(
-                    phone = entry.phone,
-                    title = entry.phone,
-                    subtitle = subtitle,
-                    isContact = false,
-                    lastUsedMillis = entry.lastUsedMillis
-                )
-            }
+    fun setMergedSuggestions(precomputed: List<PhoneSuggestionItem>) {
+        mergedSuggestions = precomputed
+        filtered = if (lastQuery.length >= MIN_QUERY_LENGTH) {
+            filterMatching(precomputed, lastQuery)
+        } else {
+            emptyList()
         }
-
-        // Merge saved contacts (preserving contact name & note while keeping any recent timestamp)
-        for (contact in contacts) {
-            val key = normalizeKey(contact.phone)
-            val recent = recentByPhone[key]
-            val subtitle = buildString {
-                append(contact.name)
-                if (contact.description.isNotBlank()) {
-                    append(" · ")
-                    append(contact.description)
-                }
-            }
-            byPhone[key] = PhoneSuggestionItem(
-                phone = contact.phone,
-                title = contact.phone,
-                subtitle = subtitle,
-                isContact = true,
-                lastUsedMillis = recent?.lastUsedMillis ?: contact.updatedAt
-            )
-        }
-
-        mergedSuggestions = byPhone.values
-            .sortedByDescending { it.lastUsedMillis }
-        filtered = mergedSuggestions.take(MAX_SUGGESTIONS)
         notifyDataSetChanged()
     }
 
@@ -94,28 +71,37 @@ class ContactAutoCompleteAdapter(
     override fun getItem(position: Int): PhoneSuggestionItem = filtered[position]
 
     override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-        val view = convertView ?: LayoutInflater.from(context)
-            .inflate(R.layout.item_phone_suggestion, parent, false)
-        val iconContainer = view.findViewById<FrameLayout>(R.id.suggestion_icon_container)
-        val iconView = view.findViewById<ImageView>(R.id.suggestion_icon)
-        val phoneText = view.findViewById<TextView>(R.id.suggestion_phone)
-        val labelText = view.findViewById<TextView>(R.id.suggestion_label)
-        val badgeText = view.findViewById<TextView>(R.id.suggestion_type_badge)
+        val view: View
+        val holder: ViewHolder
+        if (convertView == null) {
+            view = LayoutInflater.from(context).inflate(R.layout.item_phone_suggestion, parent, false)
+            holder = ViewHolder(
+                iconContainer = view.findViewById(R.id.suggestion_icon_container),
+                iconView = view.findViewById(R.id.suggestion_icon),
+                phoneText = view.findViewById(R.id.suggestion_phone),
+                labelText = view.findViewById(R.id.suggestion_label),
+                badgeText = view.findViewById(R.id.suggestion_type_badge)
+            )
+            view.tag = holder
+        } else {
+            view = convertView
+            holder = view.tag as ViewHolder
+        }
 
         val item = getItem(position)
-        phoneText.text = item.title
-        labelText.text = item.subtitle
+        holder.phoneText.text = item.title
+        holder.labelText.text = item.subtitle
 
         if (item.isContact) {
-            iconContainer.setBackgroundResource(R.drawable.circle_soft_blue_bg)
-            iconView.setImageResource(R.drawable.ic_contacts)
-            iconView.setColorFilter(ContextCompat.getColor(context, R.color.wapp_blue_accent))
-            badgeText.text = context.getString(R.string.badge_saved_contact)
+            holder.iconContainer.setBackgroundResource(R.drawable.circle_soft_blue_bg)
+            holder.iconView.setImageResource(R.drawable.ic_contacts)
+            holder.iconView.setColorFilter(ContextCompat.getColor(context, R.color.wapp_blue_accent))
+            holder.badgeText.text = context.getString(R.string.badge_saved_contact)
         } else {
-            iconContainer.setBackgroundResource(R.drawable.circle_soft_amber_bg)
-            iconView.setImageResource(R.drawable.ic_history)
-            iconView.setColorFilter(ContextCompat.getColor(context, R.color.wapp_amber_dark))
-            badgeText.text = context.getString(R.string.badge_recent_number)
+            holder.iconContainer.setBackgroundResource(R.drawable.circle_soft_amber_bg)
+            holder.iconView.setImageResource(R.drawable.ic_history)
+            holder.iconView.setColorFilter(ContextCompat.getColor(context, R.color.wapp_amber_dark))
+            holder.badgeText.text = context.getString(R.string.badge_recent_number)
         }
         return view
     }
@@ -123,28 +109,11 @@ class ContactAutoCompleteAdapter(
     override fun getFilter(): Filter = object : Filter() {
         override fun performFiltering(constraint: CharSequence?): FilterResults {
             val rawQuery = constraint?.toString()?.trim()?.lowercase().orEmpty()
-            val normalizedQuery = normalizeQuery(rawQuery)
-
-            val matches = if (rawQuery.isEmpty()) {
-                mergedSuggestions.take(MAX_SUGGESTIONS)
+            val matches = if (rawQuery.length < MIN_QUERY_LENGTH) {
+                emptyList()
             } else {
-                mergedSuggestions
-                    .filter { item ->
-                        val phoneLower = item.phone.lowercase()
-                        val normalizedPhone = normalizeKey(item.phone)
-                        phoneLower.contains(rawQuery) ||
-                            (normalizedQuery.isNotEmpty() && normalizedPhone.contains(normalizedQuery)) ||
-                            item.subtitle.lowercase().contains(rawQuery)
-                    }
-                    .sortedWith(
-                        compareByDescending<PhoneSuggestionItem> {
-                            it.phone.lowercase().startsWith(rawQuery) ||
-                                (normalizedQuery.isNotEmpty() && normalizeKey(it.phone).startsWith(normalizedQuery))
-                        }.thenByDescending { it.lastUsedMillis }
-                    )
-                    .take(MAX_SUGGESTIONS)
+                filterMatching(mergedSuggestions, rawQuery)
             }
-
             return FilterResults().apply {
                 values = matches
                 count = matches.size
@@ -153,7 +122,12 @@ class ContactAutoCompleteAdapter(
 
         @Suppress("UNCHECKED_CAST")
         override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
-            filtered = (results?.values as? List<PhoneSuggestionItem>) ?: emptyList()
+            lastQuery = constraint?.toString()?.trim()?.lowercase().orEmpty()
+            filtered = if (lastQuery.length < MIN_QUERY_LENGTH) {
+                emptyList()
+            } else {
+                (results?.values as? List<PhoneSuggestionItem>) ?: emptyList()
+            }
             if (filtered.isNotEmpty()) {
                 notifyDataSetChanged()
             } else {
@@ -170,11 +144,123 @@ class ContactAutoCompleteAdapter(
         }
     }
 
+    private class ViewHolder(
+        val iconContainer: FrameLayout,
+        val iconView: ImageView,
+        val phoneText: TextView,
+        val labelText: TextView,
+        val badgeText: TextView
+    )
+
     companion object {
-        const val MAX_SUGGESTIONS = 5
+        const val MIN_QUERY_LENGTH = 5
+        const val MAX_SUGGESTIONS = 6
+
+        fun buildMergedSuggestions(
+            contacts: List<ContactEntity>,
+            recentNumbers: List<RecentNumberEntry>
+        ): List<PhoneSuggestionItem> {
+            val recentByKey = HashMap<String, RecentNumberEntry>(recentNumbers.size * 2 + 1)
+            for (entry in recentNumbers) {
+                recentByKey[normalizeKey(entry.phone)] = entry
+            }
+
+            val byPhone = LinkedHashMap<String, PhoneSuggestionItem>(contacts.size + recentNumbers.size + 4)
+
+            for (entry in recentNumbers) {
+                val key = normalizeKey(entry.phone)
+                if (!byPhone.containsKey(key)) {
+                    val subtitle = entry.label.ifBlank { "Saved number" }
+                    byPhone[key] = PhoneSuggestionItem(
+                        phone = entry.phone,
+                        title = entry.phone,
+                        subtitle = subtitle,
+                        isContact = false,
+                        lastUsedMillis = entry.lastUsedMillis,
+                        normalizedPhone = key,
+                        phoneLower = entry.phone.lowercase(),
+                        subtitleLower = subtitle.lowercase()
+                    )
+                }
+            }
+
+            for (contact in contacts) {
+                val key = normalizeKey(contact.phone)
+                val recent = recentByKey[key]
+                val subtitle = if (contact.description.isNotBlank()) {
+                    "${contact.name} · ${contact.description}"
+                } else {
+                    contact.name
+                }
+                byPhone[key] = PhoneSuggestionItem(
+                    phone = contact.phone,
+                    title = contact.phone,
+                    subtitle = subtitle,
+                    isContact = true,
+                    lastUsedMillis = recent?.lastUsedMillis ?: contact.updatedAt,
+                    normalizedPhone = key,
+                    phoneLower = contact.phone.lowercase(),
+                    subtitleLower = subtitle.lowercase()
+                )
+            }
+
+            return byPhone.values.sortedByDescending { it.lastUsedMillis }
+        }
+
+        private fun filterMatching(
+            source: List<PhoneSuggestionItem>,
+            rawQueryLower: String
+        ): List<PhoneSuggestionItem> {
+            if (rawQueryLower.length < MIN_QUERY_LENGTH || source.isEmpty()) return emptyList()
+            val normalizedQuery = normalizeQuery(rawQueryLower)
+            val prefixMatches = ArrayList<PhoneSuggestionItem>(MAX_SUGGESTIONS)
+            val containsMatches = ArrayList<PhoneSuggestionItem>(MAX_SUGGESTIONS)
+
+            for (item in source) {
+                val isPrefix = item.phoneLower.startsWith(rawQueryLower) ||
+                    (normalizedQuery.isNotEmpty() && item.normalizedPhone.startsWith(normalizedQuery))
+                if (isPrefix) {
+                    prefixMatches.add(item)
+                } else if (
+                    item.phoneLower.contains(rawQueryLower) ||
+                    (normalizedQuery.isNotEmpty() && item.normalizedPhone.contains(normalizedQuery)) ||
+                    item.subtitleLower.contains(rawQueryLower)
+                ) {
+                    containsMatches.add(item)
+                }
+            }
+
+            if (prefixMatches.size >= MAX_SUGGESTIONS) {
+                return prefixMatches.take(MAX_SUGGESTIONS)
+            }
+            val result = ArrayList<PhoneSuggestionItem>(MAX_SUGGESTIONS)
+            result.addAll(prefixMatches)
+            val remaining = MAX_SUGGESTIONS - result.size
+            for (i in 0 until minOf(remaining, containsMatches.size)) {
+                result.add(containsMatches[i])
+            }
+            return result
+        }
+
+        private fun stripWhitespace(raw: String): String {
+            var hasSpace = false
+            for (i in raw.indices) {
+                if (raw[i].isWhitespace()) {
+                    hasSpace = true
+                    break
+                }
+            }
+            if (!hasSpace) return raw
+            val sb = StringBuilder(raw.length)
+            for (i in raw.indices) {
+                val c = raw[i]
+                if (!c.isWhitespace()) sb.append(c)
+            }
+            return sb.toString()
+        }
 
         fun normalizeKey(phone: String): String {
-            val cleaned = phone.replace("\\s".toRegex(), "")
+            val cleaned = stripWhitespace(phone)
             return if (cleaned.startsWith("+233") && cleaned.length == 13) {
                 "0" + cleaned.substring(4)
             } else if (cleaned.startsWith("233") && cleaned.length == 12) {
@@ -185,7 +271,7 @@ class ContactAutoCompleteAdapter(
         }
 
         fun normalizeQuery(query: String): String {
-            val cleaned = query.replace("\\s".toRegex(), "")
+            val cleaned = stripWhitespace(query)
             return when {
                 cleaned.startsWith("+233") -> "0" + cleaned.substring(4)
                 cleaned.startsWith("233") -> "0" + cleaned.substring(3)

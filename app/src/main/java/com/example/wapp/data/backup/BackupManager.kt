@@ -34,6 +34,7 @@ class BackupManager(
     private val auditLogDao: AuditLogDao? = null
 ) {
     private val gson = GsonBuilder().setPrettyPrinting().create()
+    private val compactGson = GsonBuilder().create()
 
     data class BackupSnapshot(
         val schemaVersion: Int = CURRENT_SCHEMA_VERSION,
@@ -120,7 +121,11 @@ class BackupManager(
         data class Error(val message: String) : RestoreResult()
     }
 
-    suspend fun createSnapshot(businessId: String, actorUid: String = "local"): BackupExportResult {
+    suspend fun buildSnapshotPayload(
+        businessId: String,
+        actorUid: String = "local",
+        compact: Boolean = false
+    ): BackupExportResult {
         val now = System.currentTimeMillis()
         val workflows = workflowDao.getAllWorkflowsOnce().map {
             WorkflowBackupDto(
@@ -190,35 +195,8 @@ class BackupManager(
             limits = limits,
             transactions = transactions
         )
-        val json = gson.toJson(snapshot)
+        val json = (if (compact) compactGson else gson).toJson(snapshot)
         val total = workflows.size + contacts.size + limits.size + transactions.size
-
-        backupRecordDao.insertBackup(
-            BackupRecordEntity(
-                id = UUID.randomUUID().toString(),
-                businessId = businessId,
-                type = "JSON_EXPORT",
-                status = "SUCCESS",
-                recordCount = total,
-                timestampMillis = now,
-                notes = "${transactions.size} tx, ${workflows.size} flows, ${contacts.size} contacts, ${limits.size} limits"
-            )
-        )
-        auditLogDao?.insertAuditLog(
-            AuditLogEntity(
-                id = UUID.randomUUID().toString(),
-                businessId = businessId,
-                actorUid = actorUid,
-                action = "BACKUP_EXPORTED",
-                targetType = "BACKUP",
-                targetId = "json_v$CURRENT_SCHEMA_VERSION",
-                newValue = "$total records",
-                note = "Exported JSON snapshot without PINs",
-                timestampMillis = now,
-                syncState = SyncState.WAITING
-            )
-        )
-
         return BackupExportResult(
             json = json,
             totalRecords = total,
@@ -227,6 +205,60 @@ class BackupManager(
             limitCount = limits.size,
             transactionCount = transactions.size
         )
+    }
+
+    suspend fun recordBackupEvent(
+        businessId: String,
+        type: String,
+        status: String,
+        recordCount: Int,
+        notes: String,
+        actorUid: String = "local",
+        auditAction: String? = null,
+        auditTargetId: String = "json_v$CURRENT_SCHEMA_VERSION"
+    ) {
+        val now = System.currentTimeMillis()
+        backupRecordDao.insertBackup(
+            BackupRecordEntity(
+                id = UUID.randomUUID().toString(),
+                businessId = businessId,
+                type = type,
+                status = status,
+                recordCount = recordCount,
+                timestampMillis = now,
+                notes = notes.take(300)
+            )
+        )
+        if (!auditAction.isNullOrBlank()) {
+            auditLogDao?.insertAuditLog(
+                AuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    businessId = businessId,
+                    actorUid = actorUid,
+                    action = auditAction,
+                    targetType = "BACKUP",
+                    targetId = auditTargetId,
+                    newValue = "$recordCount records",
+                    note = notes.take(300),
+                    timestampMillis = now,
+                    syncState = SyncState.WAITING
+                )
+            )
+        }
+    }
+
+    suspend fun createSnapshot(businessId: String, actorUid: String = "local"): BackupExportResult {
+        val export = buildSnapshotPayload(businessId, actorUid, compact = false)
+        recordBackupEvent(
+            businessId = businessId,
+            type = "JSON_EXPORT",
+            status = "SUCCESS",
+            recordCount = export.totalRecords,
+            notes = "${export.transactionCount} tx, ${export.workflowCount} flows, ${export.contactCount} contacts, ${export.limitCount} limits",
+            actorUid = actorUid,
+            auditAction = "BACKUP_EXPORTED"
+        )
+        return export
     }
 
     suspend fun writeSnapshotToCacheFile(
@@ -280,6 +312,9 @@ class BackupManager(
         targetBusinessId: String,
         actorUid: String = "local"
     ): RestoreResult {
+        if (rawJson.length > MAX_BACKUP_JSON_CHARS) {
+            return RestoreResult.Error("Backup file exceeds maximum supported size")
+        }
         val snapshot = try {
             gson.fromJson(rawJson, BackupSnapshot::class.java)
         } catch (e: Exception) {
@@ -460,5 +495,6 @@ class BackupManager(
 
     companion object {
         const val CURRENT_SCHEMA_VERSION = 1
+        const val MAX_BACKUP_JSON_CHARS = 20 * 1024 * 1024
     }
 }

@@ -11,6 +11,7 @@ import com.example.wapp.data.local.WappDatabase
 import com.example.wapp.data.remote.AuthRepository
 import com.example.wapp.data.remote.BusinessRepository
 import com.example.wapp.data.remote.CloudSyncRepository
+import com.example.wapp.data.remote.GoogleDriveBackupService
 import com.example.wapp.data.repository.ContactRepository
 import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.data.repository.TransactionRepository
@@ -34,29 +35,35 @@ import kotlinx.coroutines.sync.withLock
 class AppContainer(context: Context) {
     private val appContext = context.applicationContext
 
-    val database: WappDatabase = WappDatabase.getInstance(appContext)
-    val workflowRepository = WorkflowRepository(database.workflowDao())
-    val contactRepository = ContactRepository(database.contactDao())
-    val limitRepository = LimitRepository(database.limitDao(), database.transactionDao())
-    val transactionRepository = TransactionRepository(
-        database.transactionDao(),
-        database.transactionResponseDao()
-    )
-    val legacyDataMigrator = LegacyDataMigrator(
-        context = appContext,
-        workflowDao = database.workflowDao(),
-        transactionDao = database.transactionDao(),
-        contactDao = database.contactDao(),
-        limitDao = database.limitDao()
-    )
+    val database: WappDatabase by lazy { WappDatabase.getInstance(appContext) }
+    val workflowRepository: WorkflowRepository by lazy { WorkflowRepository(database.workflowDao()) }
+    val contactRepository: ContactRepository by lazy { ContactRepository(database.contactDao()) }
+    val limitRepository: LimitRepository by lazy { LimitRepository(database.limitDao(), database.transactionDao()) }
+    val transactionRepository: TransactionRepository by lazy {
+        TransactionRepository(
+            database.transactionDao(),
+            database.transactionResponseDao()
+        )
+    }
+    val legacyDataMigrator: LegacyDataMigrator by lazy {
+        LegacyDataMigrator(
+            context = appContext,
+            workflowDao = database.workflowDao(),
+            transactionDao = database.transactionDao(),
+            contactDao = database.contactDao(),
+            limitDao = database.limitDao()
+        )
+    }
 
-    val sessionPrefs = SessionPreferences(appContext)
-    val recentNumbersStore = RecentNumbersStore(appContext)
-    val lockStorage = SecureLockStorage(appContext)
-    val appLockManager = AppLockManager(
-        storage = lockStorage,
-        ussdSessionActiveProvider = { UssdAccessibilityService.isSessionActive() }
-    )
+    val sessionPrefs: SessionPreferences by lazy { SessionPreferences(appContext) }
+    val recentNumbersStore: RecentNumbersStore by lazy { RecentNumbersStore(appContext) }
+    val lockStorage: SecureLockStorage by lazy { SecureLockStorage(appContext) }
+    val appLockManager: AppLockManager by lazy {
+        AppLockManager(
+            storage = lockStorage,
+            ussdSessionActiveProvider = { UssdAccessibilityService.isSessionActive() }
+        )
+    }
 
     fun isFirebaseAvailable(): Boolean = FirebaseApp.getApps(appContext).isNotEmpty()
 
@@ -106,6 +113,13 @@ class AppContainer(context: Context) {
             transactionDao = database.transactionDao(),
             backupRecordDao = database.backupRecordDao(),
             auditLogDao = database.auditLogDao()
+        )
+    }
+
+    val googleDriveBackupService: GoogleDriveBackupService by lazy {
+        GoogleDriveBackupService(
+            appContext = appContext,
+            backupManager = backupManager
         )
     }
 

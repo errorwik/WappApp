@@ -16,8 +16,25 @@ object InputValidator {
         val normalizedForUssd: String = ""
     )
 
+    private fun stripWhitespace(raw: String): String {
+        var hasSpace = false
+        for (i in raw.indices) {
+            if (raw[i].isWhitespace()) {
+                hasSpace = true
+                break
+            }
+        }
+        if (!hasSpace) return raw
+        val sb = StringBuilder(raw.length)
+        for (i in raw.indices) {
+            val c = raw[i]
+            if (!c.isWhitespace()) sb.append(c)
+        }
+        return sb.toString()
+    }
+
     fun validateGhanaPhone(raw: String): PhoneResult {
-        val cleaned = raw.replace("\\s".toRegex(), "")
+        val cleaned = stripWhitespace(raw)
         return when {
             LOCAL_GHANA_PHONE.matches(cleaned) -> PhoneResult(true, cleaned)
             INTL_GHANA_PHONE.matches(cleaned) -> PhoneResult(true, "0" + cleaned.substring(4))
@@ -26,7 +43,7 @@ object InputValidator {
     }
 
     fun validateMerchantNumber(raw: String): PhoneResult {
-        val cleaned = raw.replace("\\s".toRegex(), "")
+        val cleaned = stripWhitespace(raw)
         return if (MERCHANT_ID.matches(cleaned)) {
             PhoneResult(true, cleaned)
         } else {

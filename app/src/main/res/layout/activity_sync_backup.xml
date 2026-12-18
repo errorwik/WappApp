@@ -36,11 +36,78 @@
                 android:textColor="@color/wapp_text_secondary"
                 android:textSize="13sp" />
 
-            <!-- Cloud Sync Card -->
+            <!-- Google Drive Sync & Backup Card -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:text="@string/drive_backup_heading"
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_xs"
+                android:background="@drawable/card_large_surface_bg"
+                android:orientation="vertical"
+                android:padding="@dimen/wapp_spacing_md">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/drive_backup_helper"
+                    android:textColor="@color/wapp_text_secondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/drive_last_sync_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:text="@string/drive_status_not_synced"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/drive_status_banner_text"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_xs"
+                    android:background="@drawable/badge_pill_bg"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="6dp"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="13sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/drive_backup_button"
+                    style="@style/Widget.Wapp.Button.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:text="@string/btn_drive_backup_now"
+                    app:icon="@drawable/ic_cloud_sync"
+                    app:iconGravity="textStart" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/drive_restore_button"
+                    style="@style/Widget.Wapp.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:text="@string/btn_drive_restore"
+                    app:icon="@drawable/ic_upload_restore"
+                    app:iconGravity="textStart" />
+            </LinearLayout>
+
+            <!-- Cloud Sync Card -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_lg"
                 android:text="@string/sync_status_heading"
                 android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
 
@@ -83,7 +150,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/sync_now_button"
-                    style="@style/Widget.Wapp.Button.Primary"
+                    style="@style/Widget.Wapp.Button.Tonal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/wapp_spacing_sm"

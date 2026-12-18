@@ -24,6 +24,8 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
@@ -85,13 +87,18 @@ class CloudSyncRepository(
         val details: String
     )
 
-    suspend fun getPendingSyncCounts(businessId: String): PendingSyncCounts {
-        return PendingSyncCounts(
-            pendingTransactions = transactionDao.getUnsyncedTransactions(businessId).size,
-            pendingWorkflows = workflowDao.getUnsyncedWorkflows().size,
-            pendingContacts = contactDao.getUnsyncedContacts(businessId).size,
-            pendingLimits = limitDao.getUnsyncedLimits(businessId).size,
-            pendingAuditLogs = auditLogDao.getUnsyncedAuditLogs(businessId).size
+    suspend fun getPendingSyncCounts(businessId: String): PendingSyncCounts = coroutineScope {
+        val txDeferred = async { transactionDao.getUnsyncedTransactions(businessId).size }
+        val wfDeferred = async { workflowDao.getUnsyncedWorkflows().size }
+        val contactDeferred = async { contactDao.getUnsyncedContacts(businessId).size }
+        val limitDeferred = async { limitDao.getUnsyncedLimits(businessId).size }
+        val auditDeferred = async { auditLogDao.getUnsyncedAuditLogs(businessId).size }
+        PendingSyncCounts(
+            pendingTransactions = txDeferred.await(),
+            pendingWorkflows = wfDeferred.await(),
+            pendingContacts = contactDeferred.await(),
+            pendingLimits = limitDeferred.await(),
+            pendingAuditLogs = auditDeferred.await()
         )
     }
 

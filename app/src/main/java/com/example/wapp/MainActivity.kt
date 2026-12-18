@@ -36,6 +36,8 @@ import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.data.repository.TransactionRepository
 import com.example.wapp.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -158,7 +160,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun setPhoneFieldText(value: String) {
         isUpdatingPhoneText = true
-        binding.phoneEdit.setText(value)
+        binding.phoneEdit.setText(value, false)
         binding.phoneEdit.setSelection(value.length)
         binding.phoneEdit.dismissDropDown()
         binding.phoneInputLayout.error = null
@@ -255,7 +257,7 @@ class MainActivity : AppCompatActivity() {
     private fun setupPhoneAutoComplete() {
         contactAdapter = ContactAutoCompleteAdapter(this)
         binding.phoneEdit.setAdapter(contactAdapter)
-        binding.phoneEdit.threshold = 1
+        binding.phoneEdit.threshold = ContactAutoCompleteAdapter.MIN_QUERY_LENGTH
 
         binding.phoneEdit.setOnItemClickListener { parent, _, position, _ ->
             val selectedItem = parent.getItemAtPosition(position)
@@ -269,18 +271,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        binding.phoneEdit.setOnClickListener {
-            showPhoneSuggestionsIfSafe()
-        }
-
+        // Save valid entered numbers when leaving the field without showing any recent-number dropdown on empty focus/click.
         binding.phoneEdit.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) {
-                val raw = binding.phoneEdit.text?.toString().orEmpty()
-                recordInputtedNumberIfValid(raw, "Entered")
-            } else {
-                val current = binding.phoneEdit.text?.toString().orEmpty()
-                if (current.isEmpty() || current.length <= 5) {
-                    showPhoneSuggestionsIfSafe()
+                val raw = binding.phoneEdit.text?.toString()?.trim().orEmpty()
+                if (isCompleteNumberToSaveOnBlur(raw)) {
+                    recordInputtedNumberIfValid(raw, "Entered")
                 }
             }
         }
@@ -288,28 +284,26 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             app.ensureInitialized()
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    app.container.contactRepository.observeContacts(activeBusinessId()).collect { contacts ->
-                        contactAdapter.updateContacts(contacts)
-                    }
+                val bizId = activeBusinessId()
+                combine(
+                    app.container.contactRepository.observeContacts(bizId),
+                    app.container.recentNumbersStore.observeRecentNumbers(bizId)
+                ) { contacts, recent ->
+                    ContactAutoCompleteAdapter.buildMergedSuggestions(contacts, recent)
                 }
-                launch {
-                    app.container.recentNumbersStore.observeRecentNumbers(activeBusinessId()).collect { recent ->
-                        contactAdapter.updateRecentNumbers(recent)
+                    .flowOn(Dispatchers.Default)
+                    .collect { merged ->
+                        contactAdapter.setMergedSuggestions(merged)
                     }
-                }
             }
         }
     }
 
-    private fun showPhoneSuggestionsIfSafe() {
-        if (!isFinishing && !isDestroyed &&
-            binding.phoneEdit.isAttachedToWindow &&
-            binding.phoneEdit.width > 0 &&
-            contactAdapter.count > 0
-        ) {
-            runCatching { binding.phoneEdit.showDropDown() }
-        }
+    private fun isCompleteNumberToSaveOnBlur(raw: String): Boolean {
+        if (raw.isBlank()) return false
+        if (InputValidator.validateGhanaPhone(raw).isValid) return true
+        // Avoid saving an incomplete 0244... Ghana prefix as a 4-digit merchant ID on blur
+        return !raw.startsWith("0") && InputValidator.validateMerchantNumber(raw).isValid
     }
 
     private fun recordInputtedNumberIfValid(rawNumber: String, label: String = "") {

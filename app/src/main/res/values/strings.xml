@@ -22,8 +22,8 @@
     <string name="action_create_custom">Create/Edit Custom USSD</string>
     <string name="section_transfer_details">Transaction Details</string>
     <string name="section_quick_actions">Quick Actions</string>
-    <string name="helper_recent_numbers">Entered numbers are saved · Type up to 5 digits or tap to pick</string>
-    <string name="badge_recent_number">Recent</string>
+    <string name="helper_recent_numbers">Numbers save after entry · Type 5+ digits to look up &amp; tap to fill</string>
+    <string name="badge_recent_number">Saved</string>
     <string name="badge_saved_contact">Contact</string>
 
     <!-- USSD Status / Response Panel -->
@@ -367,9 +367,24 @@
     <string name="share_report_chooser">Share Wapp Report</string>
 
     <string name="sync_backup_title">Sync &amp; Backup</string>
-    <string name="sync_backup_subtitle">Sync workspace data to Firestore and manage portable local JSON backups without PINs.</string>
-    <string name="sync_status_heading">Cloud Sync</string>
-    <string name="sync_workspace_local">Local workspace · Sign in with Google &amp; join a Business to sync to cloud</string>
+    <string name="sync_backup_subtitle">Sync workspace data to Google Drive and Firestore, or export portable local JSON backups without PINs.</string>
+    <string name="drive_backup_heading">Google Drive Sync &amp; Backup</string>
+    <string name="drive_backup_helper">Saves an encrypted-in-transit snapshot in your Google Drive \"Wapp Backups\" folder. MoMo PINs and App Lock passcodes are never synced.</string>
+    <string name="drive_status_not_synced">Not backed up to Google Drive yet for this workspace.</string>
+    <string name="drive_status_last_synced">Last Google Drive backup: %1$s (%2$d records)%3$s</string>
+    <string name="btn_drive_backup_now">Sync to Google Drive</string>
+    <string name="btn_drive_restore">Restore from Google Drive</string>
+    <string name="drive_sync_in_progress">Syncing backup to Google Drive…</string>
+    <string name="drive_loading_backups">Checking Google Drive backups…</string>
+    <string name="drive_restoring_backup">Downloading and restoring from Google Drive…</string>
+    <string name="drive_sync_success_format">Backed up %1$d records to Google Drive (%2$s)</string>
+    <string name="drive_sync_failed_format">Google Drive sync issue: %1$s</string>
+    <string name="drive_no_backups_found">No backups found in Google Drive \"Wapp Backups\" folder yet.</string>
+    <string name="drive_select_backup_title">Choose Google Drive Backup</string>
+    <string name="drive_restore_confirm_title">Restore from Google Drive?</string>
+    <string name="drive_restore_confirm_message">Restore workspace records from \"%1$s\"? Newer local records are preserved.</string>
+    <string name="sync_status_heading">Team Cloud Sync (Firestore)</string>
+    <string name="sync_workspace_local">Local workspace · Sign in with Google &amp; join a Business for team sync</string>
     <string name="sync_pending_format">Pending sync: %1$d tx · %2$d flows · %3$d contacts · %4$d limits · %5$d logs</string>
     <string name="btn_sync_now">Sync Now</string>
     <string name="sync_in_progress">Syncing with Firestore…</string>

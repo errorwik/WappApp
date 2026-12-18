@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.example.wapp.data.remote.BusinessRole
@@ -29,6 +30,7 @@ import com.example.wapp.data.repository.TransactionRepository.Companion.computeS
 import com.example.wapp.data.repository.TransactionRepository.Companion.filterTransactions
 import com.example.wapp.databinding.ActivityTransactionHistoryBinding
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -50,6 +52,7 @@ class TransactionHistoryActivity : AppCompatActivity() {
     private var currentFilteredTransactions: List<TransactionRecord> = emptyList()
     private var currentStatusFilter = StatusFilter.ALL
     private var currentDateFilter = DateRangeFilter.ALL_TIME
+    private var filterJob: Job? = null
 
     private val exportCsvLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
@@ -121,6 +124,7 @@ class TransactionHistoryActivity : AppCompatActivity() {
         }
 
         binding.transactionRecyclerView.layoutManager = LinearLayoutManager(this)
+        binding.transactionRecyclerView.setHasFixedSize(true)
         binding.transactionRecyclerView.adapter = adapter
 
         setupFilters()
@@ -192,22 +196,59 @@ class TransactionHistoryActivity : AppCompatActivity() {
     }
 
     private fun applyFilters() {
+        val snapshot = allTransactions
         val query = binding.searchView.query?.toString().orEmpty()
-        val filtered = filterTransactions(
-            records = allTransactions,
-            query = query,
-            statusFilter = currentStatusFilter,
-            dateFilter = currentDateFilter
-        )
+        val statusFilter = currentStatusFilter
+        val dateFilter = currentDateFilter
+
+        filterJob?.cancel()
+        if (snapshot.size <= 150) {
+            val filtered = filterTransactions(
+                records = snapshot,
+                query = query,
+                statusFilter = statusFilter,
+                dateFilter = dateFilter
+            )
+            val summary = computeSummary(filtered)
+            renderFilteredState(filtered, summary, precomputedDiff = null, oldSnapshot = null)
+            return
+        }
+
+        val previousDisplayed = adapter.currentItems()
+        filterJob = lifecycleScope.launch {
+            val triple = withContext(Dispatchers.Default) {
+                val list = filterTransactions(
+                    records = snapshot,
+                    query = query,
+                    statusFilter = statusFilter,
+                    dateFilter = dateFilter
+                )
+                val diff = DiffUtil.calculateDiff(TransactionDiffCallback(previousDisplayed, list), false)
+                Triple(list, computeSummary(list), diff)
+            }
+            renderFilteredState(
+                filtered = triple.first,
+                summary = triple.second,
+                precomputedDiff = triple.third,
+                oldSnapshot = previousDisplayed
+            )
+        }
+    }
+
+    private fun renderFilteredState(
+        filtered: List<TransactionRecord>,
+        summary: com.example.wapp.data.repository.TransactionRepository.TransactionSummary,
+        precomputedDiff: DiffUtil.DiffResult?,
+        oldSnapshot: List<TransactionRecord>?
+    ) {
         currentFilteredTransactions = filtered
-        val summary = computeSummary(filtered)
         binding.historySummaryText.text = getString(
             R.string.history_summary_format,
             summary.totalCount,
             InputValidator.formatPesewas(summary.totalSuccessPesewas)
         )
 
-        adapter.submitList(filtered)
+        adapter.submitItems(filtered, oldSnapshot, precomputedDiff)
         binding.emptyStateLayout.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
         binding.transactionRecyclerView.visibility = if (filtered.isEmpty()) View.GONE else View.VISIBLE
     }
@@ -225,6 +266,20 @@ class TransactionHistoryActivity : AppCompatActivity() {
             .show()
     }
 
+    private class TransactionDiffCallback(
+        private val oldList: List<TransactionRecord>,
+        private val newList: List<TransactionRecord>
+    ) : DiffUtil.Callback() {
+        override fun getOldListSize(): Int = oldList.size
+        override fun getNewListSize(): Int = newList.size
+        override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+            return oldList[oldItemPosition].id == newList[newItemPosition].id
+        }
+        override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+            return oldList[oldItemPosition] == newList[newItemPosition]
+        }
+    }
+
     private class TransactionAdapter(
         private val onItemClick: (TransactionRecord) -> Unit
     ) : RecyclerView.Adapter<TransactionAdapter.TxViewHolder>() {
@@ -232,10 +287,23 @@ class TransactionHistoryActivity : AppCompatActivity() {
         private var items: List<TransactionRecord> = emptyList()
         private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
-        fun submitList(newItems: List<TransactionRecord>) {
+        fun currentItems(): List<TransactionRecord> = items
+
+        fun submitItems(
+            newItems: List<TransactionRecord>,
+            oldSnapshot: List<TransactionRecord>?,
+            precomputedDiff: DiffUtil.DiffResult?
+        ) {
+            val diff = if (precomputedDiff != null && oldSnapshot === items) {
+                precomputedDiff
+            } else {
+                DiffUtil.calculateDiff(TransactionDiffCallback(items, newItems), false)
+            }
             items = newItems
-            notifyDataSetChanged()
+            diff.dispatchUpdatesTo(this)
         }
+
+        override fun getItemCount(): Int = items.size
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): TxViewHolder {
             val view = LayoutInflater.from(parent.context)
@@ -270,8 +338,6 @@ class TransactionHistoryActivity : AppCompatActivity() {
 
             holder.itemView.setOnClickListener { onItemClick(item) }
         }
-
-        override fun getItemCount(): Int = items.size
 
         class TxViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val description: TextView = view.findViewById(R.id.tx_description)

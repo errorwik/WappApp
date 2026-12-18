@@ -448,18 +448,19 @@ class Phase4ContactsSimReceiptsTest {
     }
 
     @Test
-    fun `autocomplete adapter merges recent numbers and contacts, recalls on 1 to 5 digits, and caps at 5 suggestions`() {
+    fun `autocomplete adapter hides recent numbers below 5 digits, recalls at 5th digit, and caps at 6 suggestions`() {
         val store = RecentNumbersStore(context)
         store.clearAll()
 
-        // Record 6 matching recent numbers starting with 02441
+        // Record 7 matching recent numbers starting with 02441
         val phones = listOf(
             "0244100001",
             "0244100002",
             "0244100003",
             "0244100004",
             "0244100005",
-            "0244100006"
+            "0244100006",
+            "0244100007"
         )
         phones.forEachIndexed { idx, p ->
             store.recordNumber("local", p, "Recent $idx", nowMillis = (idx + 1) * 1000L)
@@ -472,7 +473,7 @@ class Phase4ContactsSimReceiptsTest {
                     id = "c1",
                     businessId = "local",
                     name = "Kwame Agent",
-                    phone = "0244100006",
+                    phone = "0244100007",
                     description = "Merchant",
                     updatedAt = 500L
                 )
@@ -480,22 +481,29 @@ class Phase4ContactsSimReceiptsTest {
         )
         adapter.updateRecentNumbers(store.getRecentNumbers("local"))
 
-        val latch = CountDownLatch(1)
-        adapter.filter.filter("02441") {
-            latch.countDown()
-        }
-        assertTrue(latch.await(2, TimeUnit.SECONDS))
+        // Empty query and < 5 chars must NOT expose recent numbers in the field
+        assertEquals(0, adapter.count)
+
+        val latchShort = CountDownLatch(1)
+        adapter.filter.filter("0244") { latchShort.countDown() }
+        assertTrue(latchShort.await(2, TimeUnit.SECONDS))
+        ShadowLooper.idleMainLooper()
+        assertEquals(0, adapter.count)
+
+        // Entering the 5th digit triggers lookup and returns selectable matches capped at 6
+        val latchFive = CountDownLatch(1)
+        adapter.filter.filter("02441") { latchFive.countDown() }
+        assertTrue(latchFive.await(2, TimeUnit.SECONDS))
         ShadowLooper.idleMainLooper()
 
-        // Capped at 5 selectable popup suggestions
-        assertEquals(5, adapter.count)
-        assertEquals("0244100006", adapter.getItem(0).phone)
+        assertEquals(6, adapter.count)
+        assertEquals("0244100007", adapter.getItem(0).phone)
         assertTrue(adapter.getItem(0).isContact)
         assertEquals("Kwame Agent · Merchant", adapter.getItem(0).subtitle)
     }
 
     @Test
-    fun `main activity auto saves inputted valid numbers and exposes them in phone popup adapter`() {
+    fun `main activity saves first entered number, enforces threshold 5, and recalls at 5th digit`() {
         val mainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         repeat(6) {
             ShadowLooper.idleMainLooper()
@@ -503,6 +511,9 @@ class Phase4ContactsSimReceiptsTest {
         }
 
         val phoneEdit = mainActivity.findViewById<AutoCompleteTextView>(R.id.phone_edit)
+        assertEquals(5, phoneEdit.threshold)
+
+        // First entry of a valid number gets saved immediately
         phoneEdit.setText("+233244777888")
         repeat(6) {
             ShadowLooper.idleMainLooper()
@@ -513,14 +524,28 @@ class Phase4ContactsSimReceiptsTest {
         assertTrue(saved.any { it.phone == "0244777888" })
 
         val adapter = phoneEdit.adapter as ContactAutoCompleteAdapter
-        val latch = CountDownLatch(1)
-        adapter.filter.filter("02447") {
-            latch.countDown()
-        }
-        assertTrue(latch.await(2, TimeUnit.SECONDS))
+        // Clear the field for the next entry: when empty, no recent numbers show in the field
+        phoneEdit.setText("")
+        val emptyLatch = CountDownLatch(1)
+        adapter.filter.filter("") { emptyLatch.countDown() }
+        assertTrue(emptyLatch.await(2, TimeUnit.SECONDS))
+        ShadowLooper.idleMainLooper()
+        assertEquals(0, adapter.count)
+
+        val shortLatch = CountDownLatch(1)
+        adapter.filter.filter("0244") { shortLatch.countDown() }
+        assertTrue(shortLatch.await(2, TimeUnit.SECONDS))
+        ShadowLooper.idleMainLooper()
+        assertEquals(0, adapter.count)
+
+        // On 5th digit, popup finds the saved number and converts cleanly to complete the field
+        val fiveLatch = CountDownLatch(1)
+        adapter.filter.filter("02447") { fiveLatch.countDown() }
+        assertTrue(fiveLatch.await(2, TimeUnit.SECONDS))
         ShadowLooper.idleMainLooper()
 
         assertTrue(adapter.count >= 1)
         assertEquals("0244777888", adapter.getItem(0).phone)
+        assertEquals("0244777888", adapter.filter.convertResultToString(adapter.getItem(0)).toString())
     }
 }
