@@ -44,7 +44,7 @@ import com.example.wapp.data.local.entity.WorkflowEntity
         AuditLogEntity::class,
         BackupRecordEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(WappConverters::class)
@@ -77,6 +77,93 @@ abstract class WappDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Defensive migration from v2 to v3 ensuring all phase tables, columns, and indices exist
+         * even if an earlier dev build wrote v2 before newer entities were added.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `users` (`uid` TEXT NOT NULL, `email` TEXT NOT NULL, `fullName` TEXT NOT NULL, `emailVerified` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`uid`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `businesses` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `ownerUid` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_businesses_ownerUid` ON `businesses` (`ownerUid`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `memberships` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `uid` TEXT NOT NULL, `role` TEXT NOT NULL, `permissionsJson` TEXT NOT NULL, `active` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_memberships_businessId` ON `memberships` (`businessId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_memberships_uid` ON `memberships` (`uid`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_memberships_businessId_uid` ON `memberships` (`businessId`, `uid`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `workflows` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `name` TEXT NOT NULL, `ussdCode` TEXT NOT NULL, `stepsString` TEXT NOT NULL, `simSlot` INTEGER NOT NULL, `isStepByStep` INTEGER NOT NULL, `isSystemDefault` INTEGER NOT NULL, `transactionType` TEXT NOT NULL, `expectedPromptRulesJson` TEXT NOT NULL, `version` INTEGER NOT NULL, `syncState` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                ensureColumn(db, "workflows", "expectedPromptRulesJson", "TEXT NOT NULL DEFAULT ''")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workflows_businessId` ON `workflows` (`businessId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workflows_isSystemDefault` ON `workflows` (`isSystemDefault`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_workflows_syncState` ON `workflows` (`syncState`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `transactions` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `operatorUid` TEXT NOT NULL, `type` TEXT NOT NULL, `number` TEXT NOT NULL, `amountPesewas` INTEGER NOT NULL, `reference` TEXT NOT NULL, `simSlot` INTEGER NOT NULL, `network` TEXT NOT NULL, `description` TEXT NOT NULL, `status` TEXT NOT NULL, `responseText` TEXT NOT NULL, `syncState` TEXT NOT NULL, `timestampMillis` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_businessId` ON `transactions` (`businessId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_status` ON `transactions` (`status`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_timestampMillis` ON `transactions` (`timestampMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_type_number_amountPesewas_timestampMillis` ON `transactions` (`type`, `number`, `amountPesewas`, `timestampMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_syncState` ON `transactions` (`syncState`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `transaction_responses` (`id` TEXT NOT NULL, `transactionId` TEXT NOT NULL, `stepIndex` INTEGER NOT NULL, `stepType` TEXT NOT NULL, `promptText` TEXT NOT NULL, `selectionSent` TEXT, `timestampMillis` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`transactionId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_responses_transactionId` ON `transaction_responses` (`transactionId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_responses_timestampMillis` ON `transaction_responses` (`timestampMillis`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `contacts` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `name` TEXT NOT NULL, `phone` TEXT NOT NULL, `description` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_contacts_businessId` ON `contacts` (`businessId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_contacts_phone` ON `contacts` (`phone`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_contacts_syncState` ON `contacts` (`syncState`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `transaction_limits` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `transactionType` TEXT NOT NULL, `perTransactionMaxPesewas` INTEGER NOT NULL, `dailyMaxPesewas` INTEGER NOT NULL, `weeklyMaxPesewas` INTEGER NOT NULL, `monthlyMaxPesewas` INTEGER NOT NULL, `enforcementMode` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_limits_businessId` ON `transaction_limits` (`businessId`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_transaction_limits_businessId_transactionType` ON `transaction_limits` (`businessId`, `transactionType`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_transaction_limits_syncState` ON `transaction_limits` (`syncState`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `app_settings` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `alertMode` TEXT NOT NULL, `defaultSimSlot` INTEGER NOT NULL, `inactivityTimeoutMinutes` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                ensureColumn(db, "app_settings", "defaultSimSlot", "INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_app_settings_businessId` ON `app_settings` (`businessId`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `audit_logs` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `actorUid` TEXT NOT NULL, `action` TEXT NOT NULL, `targetType` TEXT NOT NULL, `targetId` TEXT NOT NULL, `previousValue` TEXT NOT NULL, `newValue` TEXT NOT NULL, `note` TEXT NOT NULL, `timestampMillis` INTEGER NOT NULL, `syncState` TEXT NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_businessId` ON `audit_logs` (`businessId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_timestampMillis` ON `audit_logs` (`timestampMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_syncState` ON `audit_logs` (`syncState`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `backup_records` (`id` TEXT NOT NULL, `businessId` TEXT NOT NULL, `type` TEXT NOT NULL, `status` TEXT NOT NULL, `recordCount` INTEGER NOT NULL, `timestampMillis` INTEGER NOT NULL, `notes` TEXT NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_backup_records_businessId` ON `backup_records` (`businessId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_backup_records_timestampMillis` ON `backup_records` (`timestampMillis`)")
+            }
+
+            private fun ensureColumn(
+                db: SupportSQLiteDatabase,
+                table: String,
+                column: String,
+                definition: String
+            ) {
+                db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                    val nameIdx = cursor.getColumnIndex("name")
+                    while (cursor.moveToNext()) {
+                        if (nameIdx >= 0 && cursor.getString(nameIdx) == column) {
+                            return
+                        }
+                    }
+                }
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $definition")
+            }
+        }
+
         @Volatile
         private var INSTANCE: WappDatabase? = null
 
@@ -87,7 +174,9 @@ abstract class WappDatabase : RoomDatabase() {
                     WappDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .fallbackToDestructiveMigration(true)
+                    .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()
                     .also { INSTANCE = it }
             }

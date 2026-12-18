@@ -29,7 +29,32 @@ android {
         ?: Regex(""""client_type"\s*:\s*3\s*,\s*"client_id"\s*:\s*"([^"]+)"""")
           .find(gsText)?.groupValues?.getOrNull(1)
         ?: ""
+    val extractedAppId =
+      Regex(""""mobilesdk_app_id"\s*:\s*"([^"]+)"""")
+        .find(gsText)?.groupValues?.getOrNull(1)
+        ?: ""
+    val extractedApiKey =
+      Regex(""""current_key"\s*:\s*"([^"]+)"""")
+        .find(gsText)?.groupValues?.getOrNull(1)
+        ?: ""
+    val extractedProjectId =
+      Regex(""""project_id"\s*:\s*"([^"]+)"""")
+        .find(gsText)?.groupValues?.getOrNull(1)
+        ?: ""
+    val extractedSenderId =
+      Regex(""""project_number"\s*:\s*"([^"]+)"""")
+        .find(gsText)?.groupValues?.getOrNull(1)
+        ?: ""
+    val extractedBucket =
+      Regex(""""storage_bucket"\s*:\s*"([^"]+)"""")
+        .find(gsText)?.groupValues?.getOrNull(1)
+        ?: ""
     buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$extractedClientId\"")
+    buildConfigField("String", "FIREBASE_APP_ID", "\"$extractedAppId\"")
+    buildConfigField("String", "FIREBASE_API_KEY", "\"$extractedApiKey\"")
+    buildConfigField("String", "FIREBASE_PROJECT_ID", "\"$extractedProjectId\"")
+    buildConfigField("String", "FIREBASE_GCM_SENDER_ID", "\"$extractedSenderId\"")
+    buildConfigField("String", "FIREBASE_STORAGE_BUCKET", "\"$extractedBucket\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

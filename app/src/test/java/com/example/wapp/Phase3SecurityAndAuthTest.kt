@@ -251,6 +251,44 @@ class Phase3SecurityAndAuthTest {
         assertEquals(context.getString(R.string.login_session_expired), statusText.text.toString())
     }
 
+    @Test
+    fun `fresh cold start of login activity and uninitialized firebase repositories never crash`() = kotlinx.coroutines.runBlocking {
+        // 1. Fresh install cold start on LoginActivity (no cached session)
+        app.container.sessionPrefs.clearSession()
+        val freshLogin = Robolectric.buildActivity(LoginActivity::class.java).setup().get()
+        repeat(10) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(25)
+        }
+        assertFalse(freshLogin.isFinishing)
+        assertNotNull(freshLogin.findViewById(R.id.google_sign_in_button))
+
+        // 2. Repositories with null Firebase handles (missing google-services.json) never throw
+        val db = app.container.database
+        val authRepo = com.example.wapp.data.remote.AuthRepository(
+            db = null,
+            userDao = db.userDao(),
+            sessionPrefs = app.container.sessionPrefs,
+            auth = null
+        )
+        assertNull(authRepo.currentUser())
+        assertNull(authRepo.attemptAutoSignIn(freshLogin))
+        val signInOutcome = authRepo.signInWithGoogle(freshLogin)
+        assertTrue(signInOutcome is com.example.wapp.data.remote.AuthOutcome.Error)
+
+        val bizRepo = com.example.wapp.data.remote.BusinessRepository(
+            firestoreDb = null,
+            userDao = db.userDao(),
+            businessDao = db.businessDao(),
+            membershipDao = db.membershipDao(),
+            sessionPrefs = app.container.sessionPrefs,
+            firebaseAuth = null
+        )
+        assertNull(bizRepo.loadActiveSession().getOrNull())
+        assertTrue(BuildConfig.DEFAULT_WEB_CLIENT_ID.isNotBlank())
+        assertTrue(BuildConfig.FIREBASE_APP_ID.isNotBlank())
+    }
+
     private class InMemoryLockStorage : LockStorage {
         private var passcode: PasscodeHasher.HashedPasscode? = null
         private var lockEnabled = false

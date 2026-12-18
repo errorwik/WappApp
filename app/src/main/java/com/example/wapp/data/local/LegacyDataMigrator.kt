@@ -70,7 +70,11 @@ class LegacyDataMigrator(
     private suspend fun migrateSavedCustomWorkflows() {
         val prefs = context.getSharedPreferences("customs", Context.MODE_PRIVATE)
         val rawJson = prefs.getString("list", null) ?: return
-        val customs = CustomUssd.fromJsonList(gson, rawJson)
+        val customs = try {
+            CustomUssd.fromJsonList(gson, rawJson)
+        } catch (_: Exception) {
+            mutableListOf()
+        }
         if (customs.isEmpty()) return
 
         val now = System.currentTimeMillis()
@@ -96,7 +100,11 @@ class LegacyDataMigrator(
         val prefs = context.getSharedPreferences("transactions", Context.MODE_PRIVATE)
         val rawJson = prefs.getString("list", null) ?: return
         val type = object : TypeToken<List<TransactionRecord>>() {}.type
-        val legacy: List<TransactionRecord> = gson.fromJson(rawJson, type) ?: emptyList()
+        val legacy: List<TransactionRecord> = try {
+            gson.fromJson(rawJson, type) ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
         if (legacy.isEmpty()) return
 
         val entities = legacy.map { record ->

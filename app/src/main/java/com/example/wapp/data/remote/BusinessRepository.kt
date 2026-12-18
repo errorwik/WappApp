@@ -28,14 +28,20 @@ import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
 
 class BusinessRepository(
-    private val db: FirebaseFirestore,
+    private val firestoreDb: FirebaseFirestore?,
     private val userDao: UserDao,
     private val businessDao: BusinessDao,
     private val membershipDao: MembershipDao,
     private val sessionPrefs: SessionPreferences,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val firebaseAuth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull()
 ) {
     private val gson = Gson()
+
+    private val db: FirebaseFirestore
+        get() = firestoreDb ?: throw IllegalStateException("Firebase Firestore is not initialized.")
+
+    private val auth: FirebaseAuth
+        get() = firebaseAuth ?: throw IllegalStateException("Firebase Auth is not initialized.")
 
     constructor(
         context: Context,
@@ -44,9 +50,11 @@ class BusinessRepository(
         membershipDao: MembershipDao,
         sessionPrefs: SessionPreferences
     ) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
+        firestoreDb = runCatching {
+            FirebaseFirestore.getInstance(
+                context.applicationContext.getString(R.string.firestore_database_id)
+            )
+        }.getOrNull(),
         userDao = userDao,
         businessDao = businessDao,
         membershipDao = membershipDao,
@@ -54,12 +62,12 @@ class BusinessRepository(
     )
 
     private fun requireUserId(): String {
-        return auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+        return firebaseAuth?.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
     }
 
     private fun requireVerifiedEmail(): String {
-        val user = auth.currentUser
+        val user = firebaseAuth?.currentUser
             ?: throw IllegalStateException("User must be signed in before performing this operation.")
         require(user.isEmailVerified) { "Your Google account email must be verified." }
         return user.email?.trim()?.lowercase()?.takeIf { it.isNotBlank() }
@@ -67,7 +75,8 @@ class BusinessRepository(
     }
 
     suspend fun loadActiveSession(): Result<BusinessSession?> {
-        val uid = auth.currentUser?.uid ?: return Result.success(null)
+        if (firestoreDb == null || firebaseAuth == null) return Result.success(null)
+        val uid = firebaseAuth.currentUser?.uid ?: return Result.success(null)
         val userPath = "users/$uid"
         return try {
             val userSnap = db.collection("users").document(uid).get().await()
@@ -160,10 +169,11 @@ class BusinessRepository(
     }
 
     suspend fun createBusiness(rawName: String): Result<BusinessSession> {
-        val bizRef = db.collection("businesses").document()
+        val docPath = "businesses"
         return try {
             val uid = requireUserId()
             val email = requireVerifiedEmail()
+            val bizRef = db.collection(docPath).document()
             val name = rawName.trim()
             require(name.length in 2..100) { "Business name must be 2 to 100 characters." }
 
@@ -250,7 +260,7 @@ class BusinessRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            handleFirestoreError(e, OperationType.CREATE, bizRef.path)
+            handleFirestoreError(e, OperationType.CREATE, docPath)
             Result.failure(e)
         }
     }

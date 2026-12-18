@@ -44,24 +44,26 @@ private tailrec fun Context?.findActivity(): Activity? = when (this) {
 }
 
 class AuthRepository(
-    private val db: FirebaseFirestore,
+    private val db: FirebaseFirestore?,
     private val userDao: UserDao,
     private val sessionPrefs: SessionPreferences,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull()
 ) {
     constructor(
         context: Context,
         userDao: UserDao,
         sessionPrefs: SessionPreferences
     ) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
+        db = runCatching {
+            FirebaseFirestore.getInstance(
+                context.applicationContext.getString(R.string.firestore_database_id)
+            )
+        }.getOrNull(),
         userDao = userDao,
         sessionPrefs = sessionPrefs
     )
 
-    fun currentUser(): FirebaseUser? = auth.currentUser
+    fun currentUser(): FirebaseUser? = auth?.currentUser
 
     private fun resolveDefaultWebClientId(context: Context): String? {
         val resId = context.resources.getIdentifier(
@@ -77,7 +79,8 @@ class AuthRepository(
     }
 
     suspend fun attemptAutoSignIn(context: Context): FirebaseUser? {
-        auth.currentUser?.let { existing ->
+        val firebaseAuth = auth ?: return null
+        firebaseAuth.currentUser?.let { existing ->
             if (!sessionPrefs.hasValidMonthlyOfflineSession()) {
                 kotlinx.coroutines.withTimeoutOrNull(4_000L) {
                     syncUserProfile(existing)
@@ -86,6 +89,7 @@ class AuthRepository(
             }
             return existing
         }
+        if (db == null) return null
         if (!sessionPrefs.isRememberMeEnabled()) return null
         val activity = context.findActivity() ?: return null
         val clientId = resolveDefaultWebClientId(context) ?: return null
@@ -104,8 +108,8 @@ class AuthRepository(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                val signedIn = auth.currentUser
+                firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                val signedIn = firebaseAuth.currentUser
                 if (signedIn != null) {
                     syncUserProfile(signedIn)
                     sessionPrefs.refreshLoginTimestamp()
@@ -122,6 +126,15 @@ class AuthRepository(
     }
 
     suspend fun signInWithGoogle(context: Context): AuthOutcome {
+        val firebaseAuth = auth
+            ?: return AuthOutcome.Error(
+                "Firebase is not initialized. Place google-services.json inside app/ and rebuild."
+            )
+        if (db == null) {
+            return AuthOutcome.Error(
+                "Firestore is unavailable. Place google-services.json inside app/ and rebuild."
+            )
+        }
         val activity = context.findActivity()
             ?: return AuthOutcome.Error("Unable to launch Google Sign-In without an Activity context")
         val clientId = resolveDefaultWebClientId(context)
@@ -139,8 +152,8 @@ class AuthRepository(
             val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                val user = auth.currentUser
+                firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                val user = firebaseAuth.currentUser
                     ?: return AuthOutcome.Error("Sign-in succeeded but user session is unavailable")
                 val syncResult = syncUserProfile(user)
                 if (syncResult.isFailure) {
@@ -166,6 +179,8 @@ class AuthRepository(
     }
 
     suspend fun syncUserProfile(user: FirebaseUser): Result<UserProfileDoc> {
+        val firestore = db
+            ?: return Result.failure(IllegalStateException("Firestore is not initialized"))
         val docPath = "users/${user.uid}"
         return try {
             val email = user.email?.trim()?.lowercase().orEmpty()
@@ -174,7 +189,7 @@ class AuthRepository(
                 ?: email.substringBefore("@").ifBlank { "Agent" }
             val trimmedName = fallbackName.take(100)
 
-            val docRef = db.collection("users").document(user.uid)
+            val docRef = firestore.collection("users").document(user.uid)
             val existingSnap = docRef.get().await()
             if (existingSnap.exists()) {
                 val existing = existingSnap.toObject(
@@ -243,7 +258,7 @@ class AuthRepository(
                 Log.w(TAG, "Failed to clear credential state: ${e.message}")
             } finally {
                 sessionPrefs.clearSession()
-                auth.signOut()
+                auth?.signOut()
             }
         }
     }

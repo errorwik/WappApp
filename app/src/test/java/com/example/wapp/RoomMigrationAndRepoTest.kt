@@ -221,4 +221,84 @@ class RoomMigrationAndRepoTest {
         helper.close()
         dbFile.delete()
     }
+
+    @Test
+    fun `defensive migration 2 to 3 repairs missing tables and columns without crash or data loss`() {
+        val dbFile = context.getDatabasePath("migration_v2_v3_test.db")
+        dbFile.parentFile?.mkdirs()
+        if (dbFile.exists()) dbFile.delete()
+
+        val sqlite = SQLiteDatabase.openOrCreateDatabase(dbFile, null)
+        // Simulate an older v2 schema missing app_settings.defaultSimSlot and newer tables
+        sqlite.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS workflows (
+                id TEXT NOT NULL PRIMARY KEY,
+                businessId TEXT NOT NULL,
+                name TEXT NOT NULL,
+                ussdCode TEXT NOT NULL,
+                stepsString TEXT NOT NULL,
+                simSlot INTEGER NOT NULL,
+                isStepByStep INTEGER NOT NULL,
+                isSystemDefault INTEGER NOT NULL,
+                transactionType TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                syncState TEXT NOT NULL,
+                createdAt INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        sqlite.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS app_settings (
+                id TEXT NOT NULL PRIMARY KEY,
+                businessId TEXT NOT NULL,
+                alertMode TEXT NOT NULL,
+                inactivityTimeoutMinutes INTEGER NOT NULL,
+                updatedAt INTEGER NOT NULL
+            )
+            """.trimIndent()
+        )
+        sqlite.execSQL(
+            """
+            INSERT INTO workflows VALUES (
+                'wf-v2', 'local', 'Existing V2 Flow', '*171#', '3, 1, <pin>',
+                0, 1, 0, 'CUSTOM', 1, 'LOCAL_ONLY', 1000, 1000
+            )
+            """.trimIndent()
+        )
+        sqlite.execSQL("PRAGMA user_version = 2")
+        sqlite.close()
+
+        val supportDb = androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory()
+        val helper = supportDb.create(
+            androidx.sqlite.db.SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(dbFile.path)
+                .callback(object : androidx.sqlite.db.SupportSQLiteOpenHelper.Callback(3) {
+                    override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) {}
+                    override fun onUpgrade(
+                        db: androidx.sqlite.db.SupportSQLiteDatabase,
+                        oldVersion: Int,
+                        newVersion: Int
+                    ) {
+                        WappDatabase.MIGRATION_2_3.migrate(db)
+                    }
+                })
+                .build()
+        )
+
+        val migratedDb = helper.writableDatabase
+        val wfCursor = migratedDb.query("SELECT id, name, expectedPromptRulesJson FROM workflows WHERE id = 'wf-v2'")
+        assertTrue(wfCursor.moveToFirst())
+        assertEquals("Existing V2 Flow", wfCursor.getString(1))
+        wfCursor.close()
+
+        val backupCursor = migratedDb.query("SELECT name FROM sqlite_master WHERE type='table' AND name='backup_records'")
+        assertTrue(backupCursor.moveToFirst())
+        backupCursor.close()
+
+        helper.close()
+        dbFile.delete()
+    }
 }

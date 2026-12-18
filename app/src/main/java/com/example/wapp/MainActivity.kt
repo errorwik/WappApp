@@ -99,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         app = application as WappApplication
         lifecycleScope.launch {
             app.ensureInitialized()
-            if (app.container.authRepository.currentUser() != null) {
+            if (runCatching { app.container.authRepository.currentUser() }.getOrNull() != null) {
                 launch(Dispatchers.IO) {
                     runCatching { app.container.businessRepository.loadActiveSession() }
                 }

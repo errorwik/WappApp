@@ -33,7 +33,7 @@ import java.util.UUID
  * by newest clientUpdatedAtMillis, and never writes PINs or passcodes.
  */
 class CloudSyncRepository(
-    private val db: FirebaseFirestore,
+    private val db: FirebaseFirestore?,
     private val transactionDao: TransactionDao,
     private val workflowDao: WorkflowDao,
     private val contactDao: ContactDao,
@@ -41,7 +41,7 @@ class CloudSyncRepository(
     private val auditLogDao: AuditLogDao,
     private val backupRecordDao: BackupRecordDao,
     private val sessionPrefs: SessionPreferences,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull()
 ) {
     constructor(
         context: Context,
@@ -53,9 +53,11 @@ class CloudSyncRepository(
         backupRecordDao: BackupRecordDao,
         sessionPrefs: SessionPreferences
     ) : this(
-        db = FirebaseFirestore.getInstance(
-            context.applicationContext.getString(R.string.firestore_database_id)
-        ),
+        db = runCatching {
+            FirebaseFirestore.getInstance(
+                context.applicationContext.getString(R.string.firestore_database_id)
+            )
+        }.getOrNull(),
         transactionDao = transactionDao,
         workflowDao = workflowDao,
         contactDao = contactDao,
@@ -94,7 +96,9 @@ class CloudSyncRepository(
     }
 
     suspend fun syncBusinessNow(): Result<SyncSummary> {
-        val uid = auth.currentUser?.uid?.takeIf { it.isNotBlank() }
+        val firestore = db
+            ?: return Result.failure(IllegalStateException("Firebase is not initialized for cloud sync."))
+        val uid = auth?.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: return Result.failure(IllegalStateException("Sign in with Google to sync to cloud."))
         val session = sessionPrefs.getCachedSession()
             ?: return Result.failure(IllegalStateException("Join or create a Business before syncing."))
@@ -106,7 +110,7 @@ class CloudSyncRepository(
             return Result.failure(IllegalArgumentException("Invalid business ID for sync."))
         }
 
-        val bizRef = db.collection("businesses").document(businessId)
+        val bizRef = firestore.collection("businesses").document(businessId)
         val isAdmin = session.role == BusinessRole.ADMIN
         var pushed = 0
         var pulled = 0

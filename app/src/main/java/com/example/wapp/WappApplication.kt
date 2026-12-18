@@ -2,6 +2,7 @@ package com.example.wapp
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import com.example.wapp.data.backup.BackupManager
 import com.example.wapp.data.local.LegacyDataMigrator
 import com.example.wapp.data.local.RecentNumbersStore
@@ -16,7 +17,13 @@ import com.example.wapp.data.repository.TransactionRepository
 import com.example.wapp.data.repository.WorkflowRepository
 import com.example.wapp.security.AppLockManager
 import com.example.wapp.security.SecureLockStorage
+import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -51,25 +58,43 @@ class AppContainer(context: Context) {
         ussdSessionActiveProvider = { UssdAccessibilityService.isSessionActive() }
     )
 
-    val firestore: FirebaseFirestore by lazy {
-        FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+    fun isFirebaseAvailable(): Boolean = FirebaseApp.getApps(appContext).isNotEmpty()
+
+    val firestore: FirebaseFirestore? by lazy {
+        if (!isFirebaseAvailable()) {
+            null
+        } else {
+            runCatching {
+                FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+            }.getOrElse { err ->
+                Log.w("AppContainer", "Named Firestore unavailable, trying default", err)
+                runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+            }
+        }
+    }
+
+    private val firebaseAuth: FirebaseAuth? by lazy {
+        if (!isFirebaseAvailable()) null
+        else runCatching { Firebase.auth }.getOrNull()
     }
 
     val authRepository: AuthRepository by lazy {
         AuthRepository(
             db = firestore,
             userDao = database.userDao(),
-            sessionPrefs = sessionPrefs
+            sessionPrefs = sessionPrefs,
+            auth = firebaseAuth
         )
     }
 
     val businessRepository: BusinessRepository by lazy {
         BusinessRepository(
-            db = firestore,
+            firestoreDb = firestore,
             userDao = database.userDao(),
             businessDao = database.businessDao(),
             membershipDao = database.membershipDao(),
-            sessionPrefs = sessionPrefs
+            sessionPrefs = sessionPrefs,
+            firebaseAuth = firebaseAuth
         )
     }
 
@@ -93,7 +118,8 @@ class AppContainer(context: Context) {
             limitDao = database.limitDao(),
             auditLogDao = database.auditLogDao(),
             backupRecordDao = database.backupRecordDao(),
-            sessionPrefs = sessionPrefs
+            sessionPrefs = sessionPrefs,
+            auth = firebaseAuth
         )
     }
 }
@@ -103,7 +129,10 @@ class WappApplication : Application() {
     lateinit var container: AppContainer
         private set
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val appExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.e("WappApplication", "Unhandled startup coroutine error", throwable)
+    }
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + appExceptionHandler)
     private val initMutex = Mutex()
 
     @Volatile
@@ -111,7 +140,7 @@ class WappApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        runCatching { com.google.firebase.FirebaseApp.initializeApp(this) }
+        ensureFirebaseInitialized()
         container = AppContainer(this)
         registerActivityLifecycleCallbacks(container.appLockManager)
         appScope.launch {
@@ -119,13 +148,45 @@ class WappApplication : Application() {
         }
     }
 
+    private fun ensureFirebaseInitialized() {
+        if (FirebaseApp.getApps(this).isNotEmpty()) return
+        val fromResources = runCatching { FirebaseApp.initializeApp(this) }.getOrNull()
+        if (fromResources != null || FirebaseApp.getApps(this).isNotEmpty()) return
+
+        val appId = BuildConfig.FIREBASE_APP_ID.trim()
+        val apiKey = BuildConfig.FIREBASE_API_KEY.trim()
+        val projectId = BuildConfig.FIREBASE_PROJECT_ID.trim()
+        if (appId.isNotBlank() && apiKey.isNotBlank() && projectId.isNotBlank()) {
+            val builder = FirebaseOptions.Builder()
+                .setApplicationId(appId)
+                .setApiKey(apiKey)
+                .setProjectId(projectId)
+            BuildConfig.FIREBASE_GCM_SENDER_ID.trim().takeIf { it.isNotBlank() }?.let {
+                builder.setGcmSenderId(it)
+            }
+            BuildConfig.FIREBASE_STORAGE_BUCKET.trim().takeIf { it.isNotBlank() }?.let {
+                builder.setStorageBucket(it)
+            }
+            runCatching { FirebaseApp.initializeApp(this, builder.build()) }
+                .onFailure { Log.w("WappApplication", "Fallback FirebaseApp init failed", it) }
+        }
+    }
+
     suspend fun ensureInitialized() {
         if (startupReady) return
         initMutex.withLock {
             if (!startupReady) {
-                container.legacyDataMigrator.migrateIfNeeded()
-                // Section 7: If app restarts mid-transaction, mark any in-flight transaction UNKNOWN
-                container.transactionRepository.markStaleInFlightTransactionsAsUnknown()
+                runCatching {
+                    container.legacyDataMigrator.migrateIfNeeded()
+                }.onFailure { err ->
+                    Log.e("WappApplication", "Legacy migration failed during startup", err)
+                }
+                runCatching {
+                    // Section 7: If app restarts mid-transaction, mark any in-flight transaction UNKNOWN
+                    container.transactionRepository.markStaleInFlightTransactionsAsUnknown()
+                }.onFailure { err ->
+                    Log.e("WappApplication", "In-flight recovery failed during startup", err)
+                }
                 startupReady = true
             }
         }
