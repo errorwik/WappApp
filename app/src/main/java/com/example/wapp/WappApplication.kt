@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.example.wapp.data.backup.BackupManager
 import com.example.wapp.data.local.LegacyDataMigrator
+import com.example.wapp.data.local.RecentNumbersStore
 import com.example.wapp.data.local.SessionPreferences
 import com.example.wapp.data.local.WappDatabase
 import com.example.wapp.data.remote.AuthRepository
@@ -43,6 +44,7 @@ class AppContainer(context: Context) {
     )
 
     val sessionPrefs = SessionPreferences(appContext)
+    val recentNumbersStore = RecentNumbersStore(appContext)
     val lockStorage = SecureLockStorage(appContext)
     val appLockManager = AppLockManager(
         storage = lockStorage,

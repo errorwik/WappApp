@@ -45,6 +45,16 @@
                     android:orientation="vertical"
                     android:padding="@dimen/wapp_spacing_md">
 
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/wapp_spacing_sm"
+                        android:letterSpacing="0.03"
+                        android:text="@string/section_transfer_details"
+                        android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
+                        android:textColor="@color/wapp_text_secondary"
+                        android:textSize="13sp" />
+
                     <!-- Amount -->
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/amount_input_layout"
@@ -52,7 +62,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/label_amount"
-                        app:placeholderText="@string/hint_amount">
+                        app:placeholderText="@string/hint_amount"
+                        app:prefixText="GHS ">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/amount_edit"
@@ -74,6 +85,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/wapp_spacing_sm"
                         android:hint="@string/label_phone"
+                        app:helperText="@string/helper_recent_numbers"
+                        app:helperTextTextColor="@color/wapp_text_secondary"
                         app:placeholderText="@string/hint_phone">
 
                         <com.google.android.material.textfield.MaterialAutoCompleteTextView
@@ -81,6 +94,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:completionThreshold="1"
+                            android:dropDownVerticalOffset="6dp"
+                            android:dropDownWidth="match_parent"
                             android:inputType="textNoSuggestions"
                             android:maxLines="1"
                             android:paddingHorizontal="@dimen/wapp_spacing_md"
@@ -130,9 +145,12 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/wapp_spacing_xs"
+                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:background="@drawable/tonal_strip_bg"
                         android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="2dp">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -213,6 +231,16 @@
                     android:orientation="vertical"
                     android:padding="@dimen/wapp_spacing_md">
 
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/wapp_spacing_sm"
+                        android:letterSpacing="0.03"
+                        android:text="@string/section_quick_actions"
+                        android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
+                        android:textColor="@color/wapp_text_secondary"
+                        android:textSize="13sp" />
+
                     <!-- Primary & Secondary Transaction Row -->
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -226,9 +254,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="@string/action_cash_in"
                             app:icon="@drawable/ic_send_money"
-                            app:iconGravity="textStart" />
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/cash_out_button"
@@ -237,9 +268,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="@string/action_cash_out"
                             app:icon="@drawable/ic_wallet_out"
-                            app:iconGravity="textStart" />
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp" />
                     </LinearLayout>
 
                     <LinearLayout
@@ -255,9 +289,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="@string/action_airtime"
                             app:icon="@drawable/ic_phone_airtime"
-                            app:iconGravity="textStart" />
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/pay_merchant_button"
@@ -266,9 +303,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
                             android:text="@string/action_pay_merchant"
                             app:icon="@drawable/ic_storefront"
-                            app:iconGravity="textStart" />
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -310,6 +350,13 @@
             android:orientation="vertical"
             android:padding="@dimen/wapp_spacing_md"
             android:visibility="gone">
+
+            <View
+                android:layout_width="36dp"
+                android:layout_height="4dp"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginBottom="@dimen/wapp_spacing_sm"
+                android:background="@drawable/sheet_drag_handle_bg" />
 
             <TextView
                 android:id="@+id/ussd_status_text"

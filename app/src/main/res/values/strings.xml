@@ -20,6 +20,11 @@
     <string name="action_custom_ussd">Custom USSD</string>
     <string name="action_pay_merchant">Pay Merchant</string>
     <string name="action_create_custom">Create/Edit Custom USSD</string>
+    <string name="section_transfer_details">Transaction Details</string>
+    <string name="section_quick_actions">Quick Actions</string>
+    <string name="helper_recent_numbers">Entered numbers are saved · Type up to 5 digits or tap to pick</string>
+    <string name="badge_recent_number">Recent</string>
+    <string name="badge_saved_contact">Contact</string>
 
     <!-- USSD Status / Response Panel -->
     <string name="ussd_response_placeholder">USSD Response will appear here</string>
@@ -133,10 +138,11 @@
     <!-- Phase 3: Sign In -->
     <string name="login_title">Wapp Agent Sign In</string>
     <string name="login_subtitle">Sign in with your verified Google account to access your business workspace, operator roles, and transaction ledger.</string>
-    <string name="login_remember_device">Remember this device for faster sign in</string>
+    <string name="login_remember_device">Keep me signed in for 30 days (works offline)</string>
     <string name="btn_google_sign_in">Sign in with Google</string>
     <string name="login_checking_session">Checking session…</string>
     <string name="login_cancelled">Sign-in cancelled. Tap Sign in with Google to continue.</string>
+    <string name="login_session_expired">Your 30-day offline session has expired. Connect to the internet and sign in with Google to continue.</string>
     <string name="login_security_note">Authentication uses Google Sign-In via Android Credential Manager. Passwordless biometrics and passcode unlock can be enabled after sign in.</string>
 
     <!-- Phase 3: Business Setup & Invitations -->

@@ -65,13 +65,17 @@ class ProfileActivity : AppCompatActivity() {
         }
         binding.signOutButton.setOnClickListener { performSignOut() }
 
-        if (app.container.authRepository.currentUser() == null) {
+        val hasSession = app.container.authRepository.currentUser() != null ||
+            app.container.sessionPrefs.hasValidMonthlyOfflineSession()
+        if (!hasSession) {
             redirectToLogin()
             return
         }
 
         renderSession(app.container.sessionPrefs.getCachedSession())
-        refreshFromRemote()
+        if (app.container.authRepository.currentUser() != null) {
+            refreshFromRemote()
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {

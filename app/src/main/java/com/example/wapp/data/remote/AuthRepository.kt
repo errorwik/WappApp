@@ -64,8 +64,11 @@ class AuthRepository(
 
     suspend fun attemptAutoSignIn(context: Context): FirebaseUser? {
         auth.currentUser?.let { existing ->
-            kotlinx.coroutines.withTimeoutOrNull(4_000L) {
-                syncUserProfile(existing)
+            if (!sessionPrefs.hasValidMonthlyOfflineSession()) {
+                kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                    syncUserProfile(existing)
+                }
+                sessionPrefs.refreshLoginTimestamp()
             }
             return existing
         }
@@ -95,6 +98,7 @@ class AuthRepository(
                 val signedIn = auth.currentUser
                 if (signedIn != null) {
                     syncUserProfile(signedIn)
+                    sessionPrefs.refreshLoginTimestamp()
                 }
                 signedIn
             } else {
@@ -136,6 +140,7 @@ class AuthRepository(
                             ?: "Signed in, but failed to sync user profile"
                     )
                 }
+                sessionPrefs.refreshLoginTimestamp()
                 AuthOutcome.Success(user)
             } else {
                 AuthOutcome.Error("Unexpected credential type")

@@ -34,6 +34,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.wapp.data.local.entity.ContactEntity
 import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.databinding.ActivityMainBinding
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
@@ -90,7 +91,14 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         app = application as WappApplication
-        lifecycleScope.launch { app.ensureInitialized() }
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            if (app.container.authRepository.currentUser() != null) {
+                launch(Dispatchers.IO) {
+                    runCatching { app.container.businessRepository.loadActiveSession() }
+                }
+            }
+        }
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainRoot) { view, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -246,6 +254,7 @@ class MainActivity : AppCompatActivity() {
         binding.phoneEdit.setOnItemClickListener { parent, _, position, _ ->
             val selectedItem = parent.getItemAtPosition(position)
             val selectedNumber = when (selectedItem) {
+                is PhoneSuggestionItem -> selectedItem.phone
                 is ContactEntity -> selectedItem.phone
                 else -> selectedItem?.toString()?.trim().orEmpty()
             }
@@ -254,14 +263,56 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        lifecycleScope.launch {
-            app.ensureInitialized()
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                app.container.contactRepository.observeContacts(activeBusinessId()).collect { contacts ->
-                    contactAdapter.updateContacts(contacts)
+        binding.phoneEdit.setOnClickListener {
+            showPhoneSuggestionsIfSafe()
+        }
+
+        binding.phoneEdit.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) {
+                val raw = binding.phoneEdit.text?.toString().orEmpty()
+                recordInputtedNumberIfValid(raw, "Entered")
+            } else {
+                val current = binding.phoneEdit.text?.toString().orEmpty()
+                if (current.isEmpty() || current.length <= 5) {
+                    showPhoneSuggestionsIfSafe()
                 }
             }
         }
+
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    app.container.contactRepository.observeContacts(activeBusinessId()).collect { contacts ->
+                        contactAdapter.updateContacts(contacts)
+                    }
+                }
+                launch {
+                    app.container.recentNumbersStore.observeRecentNumbers(activeBusinessId()).collect { recent ->
+                        contactAdapter.updateRecentNumbers(recent)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showPhoneSuggestionsIfSafe() {
+        if (!isFinishing && !isDestroyed &&
+            binding.phoneEdit.isAttachedToWindow &&
+            binding.phoneEdit.width > 0 &&
+            contactAdapter.count > 0
+        ) {
+            runCatching { binding.phoneEdit.showDropDown() }
+        }
+    }
+
+    private fun recordInputtedNumberIfValid(rawNumber: String, label: String = "") {
+        if (rawNumber.isBlank()) return
+        app.container.recentNumbersStore.recordNumber(
+            businessId = activeBusinessId(),
+            rawNumber = rawNumber,
+            label = label
+        )
     }
 
     private fun setupUssdResponseListener() {
@@ -308,6 +359,11 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {
                 if (isUpdatingPhoneText || s == null) return
                 binding.phoneInputLayout.error = null
+                val raw = s.toString().trim()
+                val ghanaCheck = InputValidator.validateGhanaPhone(raw)
+                if (ghanaCheck.isValid) {
+                    recordInputtedNumberIfValid(ghanaCheck.normalizedForUssd, "Entered")
+                }
             }
 
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -348,6 +404,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.saveContactButton.setOnClickListener {
             val currentPhone = binding.phoneEdit.text?.toString()?.trim().orEmpty()
+            recordInputtedNumberIfValid(currentPhone, "Saved")
             val intent = Intent(this, ContactsActivity::class.java).apply {
                 putExtra(ContactsActivity.EXTRA_PICKER_MODE, true)
                 if (currentPhone.isNotEmpty()) {
@@ -776,6 +833,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleCashIn() {
         val amountPesewas = validateAmount() ?: return
         val phone = validateStandardPhone() ?: return
+        recordInputtedNumberIfValid(phone, "Cash In")
         val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
         launchDefaultTransaction("Cash In", amountPesewas, phone, ussdViewModel.getCashInSteps(ussdAmount, phone))
     }
@@ -783,6 +841,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleCashOut() {
         val amountPesewas = validateAmount() ?: return
         val phone = validateStandardPhone() ?: return
+        recordInputtedNumberIfValid(phone, "Cash Out")
         val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
         launchDefaultTransaction("Cash Out", amountPesewas, phone, ussdViewModel.getCashOutSteps(ussdAmount, phone))
     }
@@ -790,6 +849,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleAirtime() {
         val amountPesewas = validateAmount() ?: return
         val phone = validateStandardPhone() ?: return
+        recordInputtedNumberIfValid(phone, "Airtime")
         val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
         launchDefaultTransaction("Airtime", amountPesewas, phone, ussdViewModel.getAirtimeSteps(ussdAmount, phone))
     }
@@ -797,6 +857,7 @@ class MainActivity : AppCompatActivity() {
     private fun handlePayMerchant() {
         val amountPesewas = validateAmount() ?: return
         val merchant = validateMerchant() ?: return
+        recordInputtedNumberIfValid(merchant, "Pay Merchant")
         val ussdAmount = InputValidator.formatForUssdInput(amountPesewas)
         launchDefaultTransaction("Pay Merchant", amountPesewas, merchant, ussdViewModel.getPayMerchantSteps(ussdAmount, merchant))
     }
@@ -849,6 +910,7 @@ class MainActivity : AppCompatActivity() {
                             Toast.makeText(this@MainActivity, parsed.message, Toast.LENGTH_LONG).show()
                         }
                         is UssdStepsParser.ParseResult.Success -> {
+                            recordInputtedNumberIfValid(phone, selected.name)
                             val sim = selected.sim
                             checkLimitAndProceed(amountPesewas, "Custom") {
                                 checkDuplicateAndConfirm(

@@ -8,7 +8,7 @@ import com.google.gson.Gson
 
 /**
  * Lightweight local cache of the currently active authenticated session, business, and RBAC permissions.
- * Role and permissions are always refreshed from Firestore /businesses/{id}/members/{uid} when online.
+ * Supports up to 30 days of offline usage after an online Google Sign-In before requiring re-authentication.
  */
 class SessionPreferences(context: Context) {
 
@@ -21,8 +21,12 @@ class SessionPreferences(context: Context) {
         prefs.edit().putBoolean(KEY_REMEMBER_ME, enabled).apply()
     }
 
-    fun saveSession(session: BusinessSession) {
-        prefs.edit()
+    fun saveSession(
+        session: BusinessSession,
+        recordLoginTimestamp: Boolean = true,
+        nowMillis: Long = System.currentTimeMillis()
+    ) {
+        val editor = prefs.edit()
             .putString(KEY_UID, session.uid)
             .putString(KEY_EMAIL, session.email)
             .putString(KEY_FULL_NAME, session.fullName)
@@ -33,7 +37,33 @@ class SessionPreferences(context: Context) {
             .putString(KEY_ROLE, session.role.name)
             .putString(KEY_PERMISSIONS_JSON, gson.toJson(session.permissions))
             .putBoolean(KEY_MEMBER_ACTIVE, session.active)
-            .apply()
+        if (recordLoginTimestamp) {
+            editor.putLong(KEY_LAST_LOGIN_AT, nowMillis)
+        }
+        editor.apply()
+    }
+
+    fun refreshLoginTimestamp(nowMillis: Long = System.currentTimeMillis()) {
+        prefs.edit().putLong(KEY_LAST_LOGIN_AT, nowMillis).apply()
+    }
+
+    fun getLastLoginAtMillis(): Long = prefs.getLong(KEY_LAST_LOGIN_AT, 0L)
+
+    fun hasValidMonthlyOfflineSession(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (!isRememberMeEnabled()) return false
+        val cached = getCachedSession() ?: return false
+        if (!cached.active) return false
+        val lastLogin = getLastLoginAtMillis()
+        if (lastLogin <= 0L) return false
+        val elapsed = nowMillis - lastLogin
+        return elapsed in 0L..OFFLINE_SESSION_VALIDITY_MILLIS
+    }
+
+    fun isMonthlySessionExpired(nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val lastLogin = getLastLoginAtMillis()
+        if (lastLogin <= 0L) return false
+        val elapsed = nowMillis - lastLogin
+        return elapsed > OFFLINE_SESSION_VALIDITY_MILLIS || elapsed < 0L
     }
 
     fun updateUserDisplayName(fullName: String) {
@@ -71,6 +101,7 @@ class SessionPreferences(context: Context) {
 
     companion object {
         const val PREFS_NAME = "wapp_session"
+        const val OFFLINE_SESSION_VALIDITY_MILLIS = 30L * 24L * 60L * 60L * 1000L
         private const val KEY_UID = "uid"
         private const val KEY_EMAIL = "email"
         private const val KEY_FULL_NAME = "full_name"
@@ -82,5 +113,6 @@ class SessionPreferences(context: Context) {
         private const val KEY_PERMISSIONS_JSON = "permissions_json"
         private const val KEY_MEMBER_ACTIVE = "member_active"
         private const val KEY_REMEMBER_ME = "remember_me"
+        private const val KEY_LAST_LOGIN_AT = "last_login_at"
     }
 }

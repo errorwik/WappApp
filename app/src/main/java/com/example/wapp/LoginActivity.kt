@@ -47,11 +47,23 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private fun checkExistingOrAutoSignIn() {
+        val prefs = app.container.sessionPrefs
+        if (prefs.hasValidMonthlyOfflineSession()) {
+            openMain()
+            return
+        }
+        if (prefs.isMonthlySessionExpired() && prefs.getCachedSession() != null) {
+            setLoading(false, getString(R.string.login_session_expired))
+            return
+        }
+
         setLoading(true, getString(R.string.login_checking_session))
         lifecycleScope.launch {
             app.ensureInitialized()
             val user = try {
-                app.container.authRepository.attemptAutoSignIn(this@LoginActivity)
+                kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                    app.container.authRepository.attemptAutoSignIn(this@LoginActivity)
+                }
             } catch (_: Throwable) {
                 null
             }
@@ -76,12 +88,19 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private suspend fun routeAuthenticatedUser() {
-        val result = app.container.businessRepository.loadActiveSession()
+        val result = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+            app.container.businessRepository.loadActiveSession()
+        } ?: Result.failure(IllegalStateException("Network timeout"))
+
         if (result.isFailure) {
-            // Allow cached offline session if user already set up a business earlier
-            val cached = app.container.sessionPrefs.getCachedSession()
+            // Allow cached offline session if user already set up a business within the 30-day window
+            val prefs = app.container.sessionPrefs
+            val cached = prefs.getCachedSession()
             val uid = app.container.authRepository.currentUser()?.uid
-            if (cached != null && cached.uid == uid) {
+            if (cached != null && ((uid != null && cached.uid == uid) || prefs.hasValidMonthlyOfflineSession())) {
+                if (uid != null && cached.uid == uid && prefs.isRememberMeEnabled()) {
+                    prefs.refreshLoginTimestamp()
+                }
                 openMain()
                 return
             }

@@ -4,6 +4,7 @@ import android.content.Context
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.example.wapp.data.local.SessionPreferences
 import com.example.wapp.data.remote.BusinessPermissions
@@ -24,7 +25,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
@@ -175,6 +178,77 @@ class Phase3SecurityAndAuthTest {
         unlockBtn.performClick()
         assertFalse(app.container.appLockManager.isLocked.value)
         assertTrue(lockActivity.isFinishing)
+    }
+
+    @Test
+    fun `session preferences supports 30-day offline validity and detects expiration after 30 days`() {
+        val prefs = SessionPreferences(context)
+        prefs.setRememberMeEnabled(true)
+
+        val dayZero = 1_750_000_000_000L
+        val session = BusinessSession(
+            uid = "u_monthly",
+            email = "agent@wapp.gh",
+            fullName = "Ama Agent",
+            emailVerified = true,
+            businessId = "biz_monthly",
+            businessName = "Accra Hub",
+            ownerUid = "u_monthly",
+            role = BusinessRole.ADMIN,
+            permissions = BusinessPermissions.ADMIN_DEFAULTS,
+            active = true
+        )
+        prefs.saveSession(session, recordLoginTimestamp = true, nowMillis = dayZero)
+
+        assertTrue(prefs.hasValidMonthlyOfflineSession(dayZero))
+        assertTrue(prefs.hasValidMonthlyOfflineSession(dayZero + 29L * 24 * 60 * 60 * 1000L))
+        assertFalse(prefs.isMonthlySessionExpired(dayZero + 29L * 24 * 60 * 60 * 1000L))
+
+        val day31 = dayZero + 31L * 24 * 60 * 60 * 1000L
+        assertFalse(prefs.hasValidMonthlyOfflineSession(day31))
+        assertTrue(prefs.isMonthlySessionExpired(day31))
+
+        prefs.setRememberMeEnabled(false)
+        assertFalse(prefs.hasValidMonthlyOfflineSession(dayZero))
+    }
+
+    @Test
+    fun `login activity launches main offline within 30 days and shows expired message after 30 days`() {
+        val prefs = app.container.sessionPrefs
+        prefs.setRememberMeEnabled(true)
+        val session = BusinessSession(
+            uid = "u_offline",
+            email = "offline@wapp.gh",
+            fullName = "Kofi Agent",
+            emailVerified = true,
+            businessId = "biz_offline",
+            businessName = "Kumasi Hub",
+            ownerUid = "u_offline",
+            role = BusinessRole.ADMIN,
+            permissions = BusinessPermissions.ADMIN_DEFAULTS,
+            active = true
+        )
+
+        // Within 30 days -> opens MainActivity immediately offline
+        prefs.saveSession(session, recordLoginTimestamp = true, nowMillis = System.currentTimeMillis() - 10_000L)
+        val validLoginActivity = Robolectric.buildActivity(LoginActivity::class.java).setup().get()
+        ShadowLooper.idleMainLooper()
+        val launchedMain = shadowOf(validLoginActivity).nextStartedActivity
+        assertNotNull(launchedMain)
+        assertEquals(MainActivity::class.java.name, launchedMain.component?.className)
+        assertTrue(validLoginActivity.isFinishing)
+
+        // Expired (31 days ago) -> stays on LoginActivity and displays expired prompt
+        val expiredTime = System.currentTimeMillis() - (31L * 24 * 60 * 60 * 1000L)
+        prefs.saveSession(session, recordLoginTimestamp = true, nowMillis = expiredTime)
+        val expiredLoginActivity = Robolectric.buildActivity(LoginActivity::class.java).setup().get()
+        repeat(8) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+        assertFalse(expiredLoginActivity.isFinishing)
+        val statusText = expiredLoginActivity.findViewById<TextView>(R.id.login_status_text)
+        assertEquals(context.getString(R.string.login_session_expired), statusText.text.toString())
     }
 
     private class InMemoryLockStorage : LockStorage {

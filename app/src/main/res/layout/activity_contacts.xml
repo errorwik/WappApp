@@ -38,6 +38,8 @@
             android:layout_marginTop="@dimen/wapp_spacing_sm"
             android:background="@drawable/search_pill_bg"
             android:iconifiedByDefault="false"
+            android:minHeight="@dimen/wapp_min_touch_target"
+            android:paddingHorizontal="6dp"
             android:queryHint="@string/search_contacts_hint"
             app:queryBackground="@android:color/transparent" />
 

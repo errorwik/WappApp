@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import android.widget.AutoCompleteTextView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -12,7 +13,9 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.wapp.data.local.LegacyDataMigrator
+import com.example.wapp.data.local.RecentNumbersStore
 import com.example.wapp.data.local.WappDatabase
+import com.example.wapp.data.local.entity.ContactEntity
 import com.example.wapp.data.local.entity.TransactionResponseEntity
 import com.example.wapp.data.remote.BusinessPermissions
 import com.example.wapp.data.remote.BusinessRole
@@ -26,6 +29,8 @@ import com.google.android.material.chip.Chip
 import com.google.gson.Gson
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +62,7 @@ class Phase4ContactsSimReceiptsTest {
         context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences("wapp_migration_state", Context.MODE_PRIVATE).edit().clear().commit()
         app.container.sessionPrefs.clearSession()
+        app.container.recentNumbersStore.clearAll()
 
         inMemoryDb = Room.inMemoryDatabaseBuilder(context, WappDatabase::class.java)
             .allowMainThreadQueries()
@@ -415,5 +421,106 @@ class Phase4ContactsSimReceiptsTest {
 
         val updated = app.container.transactionRepository.getTransactionById(tx.id)
         assertEquals(TransactionStatus.SUCCESS, updated?.status)
+    }
+
+    @Test
+    fun `recent numbers store normalizes, deduplicates, sorts newest first, and isolates workspaces`() {
+        val store = RecentNumbersStore(context)
+        store.clearAll()
+
+        assertEquals(null, store.recordNumber("biz_a", "12")) // invalid
+        assertEquals("0244123456", store.recordNumber("biz_a", "+233244123456", "Cash In", nowMillis = 100L))
+        assertEquals("0551112223", store.recordNumber("biz_a", "0551112223", "Airtime", nowMillis = 200L))
+        // Duplicate increments count & moves to top
+        assertEquals("0244123456", store.recordNumber("biz_a", "0244123456", "", nowMillis = 300L))
+        // Different workspace stays isolated
+        assertEquals("556677", store.recordNumber("biz_b", "556677", "Pay Merchant", nowMillis = 400L))
+
+        val bizA = store.getRecentNumbers("biz_a")
+        assertEquals(2, bizA.size)
+        assertEquals("0244123456", bizA[0].phone)
+        assertEquals(2, bizA[0].useCount)
+        assertEquals("Cash In", bizA[0].label)
+        assertEquals("0551112223", bizA[1].phone)
+
+        val bizB = store.getRecentNumbers("biz_b")
+        assertEquals(listOf("556677"), bizB.map { it.phone })
+    }
+
+    @Test
+    fun `autocomplete adapter merges recent numbers and contacts, recalls on 1 to 5 digits, and caps at 5 suggestions`() {
+        val store = RecentNumbersStore(context)
+        store.clearAll()
+
+        // Record 6 matching recent numbers starting with 02441
+        val phones = listOf(
+            "0244100001",
+            "0244100002",
+            "0244100003",
+            "0244100004",
+            "0244100005",
+            "0244100006"
+        )
+        phones.forEachIndexed { idx, p ->
+            store.recordNumber("local", p, "Recent $idx", nowMillis = (idx + 1) * 1000L)
+        }
+
+        val adapter = ContactAutoCompleteAdapter(context)
+        adapter.updateContacts(
+            listOf(
+                ContactEntity(
+                    id = "c1",
+                    businessId = "local",
+                    name = "Kwame Agent",
+                    phone = "0244100006",
+                    description = "Merchant",
+                    updatedAt = 500L
+                )
+            )
+        )
+        adapter.updateRecentNumbers(store.getRecentNumbers("local"))
+
+        val latch = CountDownLatch(1)
+        adapter.filter.filter("02441") {
+            latch.countDown()
+        }
+        assertTrue(latch.await(2, TimeUnit.SECONDS))
+        ShadowLooper.idleMainLooper()
+
+        // Capped at 5 selectable popup suggestions
+        assertEquals(5, adapter.count)
+        assertEquals("0244100006", adapter.getItem(0).phone)
+        assertTrue(adapter.getItem(0).isContact)
+        assertEquals("Kwame Agent · Merchant", adapter.getItem(0).subtitle)
+    }
+
+    @Test
+    fun `main activity auto saves inputted valid numbers and exposes them in phone popup adapter`() {
+        val mainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        repeat(6) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+
+        val phoneEdit = mainActivity.findViewById<AutoCompleteTextView>(R.id.phone_edit)
+        phoneEdit.setText("+233244777888")
+        repeat(6) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+
+        val saved = app.container.recentNumbersStore.getRecentNumbers("local")
+        assertTrue(saved.any { it.phone == "0244777888" })
+
+        val adapter = phoneEdit.adapter as ContactAutoCompleteAdapter
+        val latch = CountDownLatch(1)
+        adapter.filter.filter("02447") {
+            latch.countDown()
+        }
+        assertTrue(latch.await(2, TimeUnit.SECONDS))
+        ShadowLooper.idleMainLooper()
+
+        assertTrue(adapter.count >= 1)
+        assertEquals("0244777888", adapter.getItem(0).phone)
     }
 }
