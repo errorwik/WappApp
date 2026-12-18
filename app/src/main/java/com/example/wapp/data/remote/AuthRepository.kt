@@ -9,6 +9,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.example.wapp.BuildConfig
 import com.example.wapp.R
 import com.example.wapp.data.local.SessionPreferences
 import com.example.wapp.data.local.dao.UserDao
@@ -62,6 +63,19 @@ class AuthRepository(
 
     fun currentUser(): FirebaseUser? = auth.currentUser
 
+    private fun resolveDefaultWebClientId(context: Context): String? {
+        val resId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        if (resId != 0) {
+            val fromRes = runCatching { context.getString(resId).trim() }.getOrNull()
+            if (!fromRes.isNullOrBlank()) return fromRes
+        }
+        return BuildConfig.DEFAULT_WEB_CLIENT_ID.trim().takeIf { it.isNotBlank() }
+    }
+
     suspend fun attemptAutoSignIn(context: Context): FirebaseUser? {
         auth.currentUser?.let { existing ->
             if (!sessionPrefs.hasValidMonthlyOfflineSession()) {
@@ -74,11 +88,7 @@ class AuthRepository(
         }
         if (!sessionPrefs.isRememberMeEnabled()) return null
         val activity = context.findActivity() ?: return null
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
-            return null
-        }
+        val clientId = resolveDefaultWebClientId(context) ?: return null
 
         val credentialManager = CredentialManager.create(context)
         val googleIdOption = GetGoogleIdOption.Builder()
@@ -114,11 +124,10 @@ class AuthRepository(
     suspend fun signInWithGoogle(context: Context): AuthOutcome {
         val activity = context.findActivity()
             ?: return AuthOutcome.Error("Unable to launch Google Sign-In without an Activity context")
-        val clientId = try {
-            context.getString(R.string.default_web_client_id)
-        } catch (_: Exception) {
-            return AuthOutcome.Error("Google Sign-In configuration missing: default_web_client_id not found")
-        }
+        val clientId = resolveDefaultWebClientId(context)
+            ?: return AuthOutcome.Error(
+                "Google Sign-In configuration missing: place google-services.json (with Web Client ID) in app/"
+            )
 
         val credentialManager = CredentialManager.create(context)
         val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()

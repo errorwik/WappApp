@@ -19,6 +19,17 @@ android {
     versionName = "1.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+    val gsFile = listOf(file("google-services.json"), file("${rootDir}/google-services.json"))
+      .firstOrNull { it.exists() }
+    val gsText = gsFile?.readText().orEmpty()
+    val extractedClientId =
+      Regex(""""client_id"\s*:\s*"([^"]+)"\s*,\s*"client_type"\s*:\s*3""")
+        .find(gsText)?.groupValues?.getOrNull(1)
+        ?: Regex(""""client_type"\s*:\s*3\s*,\s*"client_id"\s*:\s*"([^"]+)"""")
+          .find(gsText)?.groupValues?.getOrNull(1)
+        ?: ""
+    buildConfigField("String", "DEFAULT_WEB_CLIENT_ID", "\"$extractedClientId\"")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
