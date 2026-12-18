@@ -236,6 +236,7 @@ class SyncBackupActivity : AppCompatActivity() {
         }
 
         binding.exportJsonBackupButton.setOnClickListener {
+            app.container.appLockManager.suppressNextBackgroundLock()
             saveJsonLauncher.launch("wapp_backup_${System.currentTimeMillis()}.json")
         }
 
@@ -264,6 +265,7 @@ class SyncBackupActivity : AppCompatActivity() {
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
+                    app.container.appLockManager.suppressNextBackgroundLock()
                     startActivity(
                         Intent.createChooser(shareIntent, getString(R.string.btn_share_json_backup))
                     )
@@ -279,6 +281,7 @@ class SyncBackupActivity : AppCompatActivity() {
         }
 
         binding.restoreJsonBackupButton.setOnClickListener {
+            app.container.appLockManager.suppressNextBackgroundLock()
             openJsonLauncher.launch(arrayOf("application/json", "*/*"))
         }
     }
@@ -304,6 +307,7 @@ class SyncBackupActivity : AppCompatActivity() {
                 }
                 is GoogleDriveBackupService.DriveAuthStep.ResolutionRequired -> {
                     pendingDriveAction = action
+                    app.container.appLockManager.suppressNextBackgroundLock()
                     driveAuthLauncher.launch(
                         IntentSenderRequest.Builder(step.pendingIntent.intentSender).build()
                     )

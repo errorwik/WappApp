@@ -35,6 +35,7 @@ class HelpGuideActivity : AppCompatActivity() {
         binding.topAppBar.setNavigationOnClickListener { finish() }
 
         binding.openAccessibilityButton.setOnClickListener {
+            app.container.appLockManager.suppressNextBackgroundLock()
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
@@ -42,6 +43,7 @@ class HelpGuideActivity : AppCompatActivity() {
             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                 data = Uri.fromParts("package", packageName, null)
             }
+            app.container.appLockManager.suppressNextBackgroundLock()
             startActivity(intent)
         }
     }

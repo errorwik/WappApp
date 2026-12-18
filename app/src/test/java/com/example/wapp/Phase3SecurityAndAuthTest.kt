@@ -289,6 +289,49 @@ class Phase3SecurityAndAuthTest {
         assertTrue(BuildConfig.FIREBASE_APP_ID.isNotBlank())
     }
 
+    @Test
+    fun `app lock locks immediately on cold restart and when closing and reopening app`() {
+        val storage = InMemoryLockStorage()
+        var ussdActive = false
+        val manager1 = AppLockManager(
+            storage = storage,
+            ussdSessionActiveProvider = { ussdActive }
+        )
+        manager1.configurePasscode("2580", enableLock = true, enableBiometric = false, timeoutMinutes = 5)
+        assertFalse(manager1.isLocked.value)
+
+        // 1. Cold restart: a new AppLockManager instance with App Lock enabled starts locked
+        val managerAfterKill = AppLockManager(
+            storage = storage,
+            ussdSessionActiveProvider = { ussdActive }
+        )
+        assertTrue(managerAfterKill.isLocked.value)
+        assertTrue(managerAfterKill.evaluateTimeoutOnActivityResume(isExemptScreen = false))
+
+        // 2. Warm close / background -> reopen immediately asks for lock
+        val dummyActivity = Robolectric.buildActivity(MainActivity::class.java).create().get()
+        assertTrue(managerAfterKill.unlockWithPasscode("2580"))
+        assertFalse(managerAfterKill.isLocked.value)
+
+        managerAfterKill.onActivityStarted(dummyActivity)
+        managerAfterKill.onActivityResumed(dummyActivity)
+        assertFalse(managerAfterKill.isLocked.value)
+
+        // Transient external flow (e.g. file picker) suppresses one background stop
+        managerAfterKill.suppressNextBackgroundLock()
+        managerAfterKill.onActivityPaused(dummyActivity)
+        managerAfterKill.onActivityStopped(dummyActivity)
+        assertFalse(managerAfterKill.isLocked.value)
+
+        // Normal resume then closing/leaving the app locks immediately on reopen
+        managerAfterKill.onActivityStarted(dummyActivity)
+        managerAfterKill.onActivityResumed(dummyActivity)
+        managerAfterKill.onActivityPaused(dummyActivity)
+        managerAfterKill.onActivityStopped(dummyActivity)
+        assertTrue(managerAfterKill.isLocked.value)
+        assertTrue(managerAfterKill.evaluateTimeoutOnActivityResume(isExemptScreen = false))
+    }
+
     private class InMemoryLockStorage : LockStorage {
         private var passcode: PasscodeHasher.HashedPasscode? = null
         private var lockEnabled = false

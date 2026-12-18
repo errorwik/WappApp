@@ -106,6 +106,17 @@
     <string name="dry_run_sample_amount">50</string>
     <string name="no_custom_ussd_saved">No custom USSD saved. Opening editor.</string>
     <string name="select_custom_ussd">Select Custom USSD</string>
+    <string name="custom_ussd_picker_subtitle_one">1 saved workflow · Tap to run</string>
+    <string name="custom_ussd_picker_subtitle_many">%1$d saved workflows · Tap one to run</string>
+    <string name="custom_ussd_picker_search_hint">Search saved USSD…</string>
+    <string name="custom_ussd_picker_manage">Manage</string>
+    <string name="custom_ussd_picker_run">Run</string>
+    <string name="custom_ussd_picker_empty_search">No saved USSD workflows match your search.</string>
+    <string name="custom_ussd_mode_step">Step-by-step</string>
+    <string name="custom_ussd_mode_direct">Direct dial</string>
+    <string name="custom_ussd_direct_steps">No extra steps</string>
+    <string name="custom_ussd_no_edit_permission">No saved Custom USSD workflows yet.</string>
+    <string name="content_desc_clear_search">Clear search</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">Settings</string>
@@ -212,7 +223,7 @@
     <string name="error_passcode_invalid">Incorrect passcode</string>
     <string name="error_passcode_format">Enter a 4 to 8 digit numeric passcode</string>
     <string name="lock_settings_title">App Lock &amp; Security</string>
-    <string name="lock_settings_subtitle">Protect Wapp with a local passcode, biometric unlock, and automatic inactivity timeout.</string>
+    <string name="lock_settings_subtitle">Protect Wapp with a local passcode, biometric unlock, and automatic lock when closing the app or after inactivity.</string>
     <string name="switch_enable_lock">Enable App Lock</string>
     <string name="switch_enable_biometric">Allow Biometric Unlock</string>
     <string name="label_new_passcode">Set or Change Passcode (4–8 digits)</string>

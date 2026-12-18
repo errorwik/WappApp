@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     private var userManuallyChangedSim = false
     private var lastTransactionTapMs = 0L
     private var activeTransactionDialog: AlertDialog? = null
+    private var startupPromptsChecked = false
 
     private val ussdResponseListener: (String) -> Unit = { response ->
         runOnUiThread {
@@ -121,8 +122,11 @@ class MainActivity : AppCompatActivity() {
         setupButtonActions()
         setupTopAppBarMenu()
         observeUssdEngineState()
-        promptAccessibilityIfNeeded()
-        requestStartupPermissionsIfNeeded()
+        if (!app.container.appLockManager.isLocked.value) {
+            startupPromptsChecked = true
+            promptAccessibilityIfNeeded()
+            requestStartupPermissionsIfNeeded()
+        }
         handleIncomingContactSelection(intent)
     }
 
@@ -137,6 +141,11 @@ class MainActivity : AppCompatActivity() {
         refreshWorkspaceHeader()
         refreshSimSlotLabels()
         applyDefaultSimIfUnchanged()
+        if (!startupPromptsChecked && !app.container.appLockManager.isLocked.value) {
+            startupPromptsChecked = true
+            promptAccessibilityIfNeeded()
+            requestStartupPermissionsIfNeeded()
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
@@ -214,6 +223,7 @@ class MainActivity : AppCompatActivity() {
             missing.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (missing.isNotEmpty()) {
+            app.container.appLockManager.suppressNextBackgroundLock()
             permissionsLauncher.launch(missing.toTypedArray())
         }
     }
@@ -514,6 +524,7 @@ class MainActivity : AppCompatActivity() {
                 .setTitle(R.string.accessibility_prompt_title)
                 .setMessage(R.string.accessibility_prompt_message)
                 .setPositiveButton(R.string.open_accessibility_settings) { _, _ ->
+                    app.container.appLockManager.suppressNextBackgroundLock()
                     startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                 }
                 .setNegativeButton(R.string.later, null)
@@ -766,6 +777,7 @@ class MainActivity : AppCompatActivity() {
     ) {
         if (!hasCallPermission()) {
             Toast.makeText(this, getString(R.string.call_permission_required), Toast.LENGTH_SHORT).show()
+            app.container.appLockManager.suppressNextBackgroundLock()
             permissionsLauncher.launch(arrayOf(Manifest.permission.CALL_PHONE))
             return
         }
@@ -922,65 +934,86 @@ class MainActivity : AppCompatActivity() {
             app.ensureInitialized()
             val customs = app.container.workflowRepository.getCustomWorkflowsOnce()
             if (customs.isEmpty()) {
-                Toast.makeText(this@MainActivity, getString(R.string.no_custom_ussd_saved), Toast.LENGTH_SHORT).show()
-                startActivity(Intent(this@MainActivity, CustomUssdActivity::class.java))
+                val session = app.container.sessionPrefs.getCachedSession()
+                if (session == null || session.permissions.canEditCustomUssd) {
+                    Toast.makeText(this@MainActivity, getString(R.string.no_custom_ussd_saved), Toast.LENGTH_SHORT).show()
+                    startActivity(Intent(this@MainActivity, CustomUssdActivity::class.java))
+                } else {
+                    Toast.makeText(this@MainActivity, getString(R.string.custom_ussd_no_edit_permission), Toast.LENGTH_SHORT).show()
+                }
                 return@launch
             }
 
-            val names = customs.map { "${it.name} (${it.effectiveUssdCode()})" }.toTypedArray()
-            AlertDialog.Builder(this@MainActivity)
-                .setTitle(R.string.select_custom_ussd)
-                .setItems(names) { _, which ->
-                    val selected = customs[which]
-                    val rawSteps = selected.effectiveStepsString()
-                    val needsPhone = rawSteps.contains("<phoneNumber>", ignoreCase = true) ||
-                        rawSteps.contains("<phone number>", ignoreCase = true)
-                    val needsAmount = rawSteps.contains("<amount>", ignoreCase = true)
+            val session = app.container.sessionPrefs.getCachedSession()
+            val canManage = session == null || session.permissions.canEditCustomUssd
 
-                    val amountPesewas = if (needsAmount) {
-                        validateAmount() ?: return@setItems
-                    } else {
-                        InputValidator.parsePesewas(binding.amountEdit.text?.toString().orEmpty()) ?: 0L
-                    }
-
-                    val phone = if (needsPhone) {
-                        validateStandardPhone() ?: return@setItems
-                    } else {
-                        binding.phoneEdit.text?.toString()?.trim().orEmpty()
-                    }
-
-                    val ussdAmount = if (amountPesewas > 0) {
-                        InputValidator.formatForUssdInput(amountPesewas)
-                    } else {
-                        ""
-                    }
-
-                    when (val parsed = UssdStepsParser.resolveForExecution(
-                        selected.effectiveUssdCode(),
-                        rawSteps,
-                        phone,
-                        ussdAmount
-                    )) {
-                        is UssdStepsParser.ParseResult.Error -> {
-                            Toast.makeText(this@MainActivity, parsed.message, Toast.LENGTH_LONG).show()
-                        }
-                        is UssdStepsParser.ParseResult.Success -> {
-                            recordInputtedNumberIfValid(phone, selected.name)
-                            val sim = selected.sim
-                            checkLimitAndProceed(amountPesewas, "Custom") {
-                                checkDuplicateAndConfirm(
-                                    type = selected.name,
-                                    number = phone,
-                                    amountPesewas = amountPesewas,
-                                    simSlot = sim,
-                                    dialCode = parsed.ussdCode,
-                                    steps = parsed.steps
-                                )
-                            }
-                        }
+            CustomUssdPickerDialog.show(
+                context = this@MainActivity,
+                workflows = customs,
+                canManageCustomUssd = canManage,
+                onSelect = { selected -> runSelectedCustomUssd(selected) },
+                onManage = {
+                    if (canPerformAction { it.permissions.canEditCustomUssd }) {
+                        startActivity(Intent(this@MainActivity, CustomUssdActivity::class.java))
                     }
                 }
-                .show()
+            )
+        }
+    }
+
+    private fun runSelectedCustomUssd(selected: CustomUssd) {
+        val rawSteps = selected.effectiveStepsString()
+        val needsPhone = rawSteps.contains("<phoneNumber>", ignoreCase = true) ||
+            rawSteps.contains("<phone number>", ignoreCase = true)
+        val needsAmount = rawSteps.contains("<amount>", ignoreCase = true)
+
+        val amountPesewas = if (needsAmount) {
+            validateAmount() ?: run {
+                binding.amountEdit.requestFocus()
+                return
+            }
+        } else {
+            InputValidator.parsePesewas(binding.amountEdit.text?.toString().orEmpty()) ?: 0L
+        }
+
+        val phone = if (needsPhone) {
+            validateStandardPhone() ?: run {
+                binding.phoneEdit.requestFocus()
+                return
+            }
+        } else {
+            binding.phoneEdit.text?.toString()?.trim().orEmpty()
+        }
+
+        val ussdAmount = if (amountPesewas > 0) {
+            InputValidator.formatForUssdInput(amountPesewas)
+        } else {
+            ""
+        }
+
+        when (val parsed = UssdStepsParser.resolveForExecution(
+            selected.effectiveUssdCode(),
+            rawSteps,
+            phone,
+            ussdAmount
+        )) {
+            is UssdStepsParser.ParseResult.Error -> {
+                Toast.makeText(this@MainActivity, parsed.message, Toast.LENGTH_LONG).show()
+            }
+            is UssdStepsParser.ParseResult.Success -> {
+                recordInputtedNumberIfValid(phone, selected.name)
+                val sim = selected.sim
+                checkLimitAndProceed(amountPesewas, "Custom") {
+                    checkDuplicateAndConfirm(
+                        type = selected.name,
+                        number = phone,
+                        amountPesewas = amountPesewas,
+                        simSlot = sim,
+                        dialCode = parsed.ussdCode,
+                        steps = parsed.steps
+                    )
+                }
+            }
         }
     }
 }

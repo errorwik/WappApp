@@ -7,8 +7,10 @@ import android.net.Uri
 import android.view.View
 import android.widget.AutoCompleteTextView
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.widget.SearchView
 import androidx.recyclerview.widget.RecyclerView
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -547,5 +549,76 @@ class Phase4ContactsSimReceiptsTest {
         assertTrue(adapter.count >= 1)
         assertEquals("0244777888", adapter.getItem(0).phone)
         assertEquals("0244777888", adapter.filter.convertResultToString(adapter.getItem(0)).toString())
+    }
+
+    @Test
+    fun `search boxes in history and contacts activate input from anywhere in the search box`() {
+        val historyActivity = Robolectric.buildActivity(TransactionHistoryActivity::class.java).setup().get()
+        val historySearch = historyActivity.findViewById<SearchView>(R.id.searchView)
+        assertFalse(historySearch.isIconified)
+        historySearch.clearFocus()
+        historySearch.performClick()
+        val historyInput = historySearch.findViewById<EditText>(androidx.appcompat.R.id.search_src_text)
+        assertTrue(historyInput.hasFocus())
+
+        val contactsActivity = Robolectric.buildActivity(ContactsActivity::class.java).setup().get()
+        val contactsSearch = contactsActivity.findViewById<SearchView>(R.id.searchView)
+        assertFalse(contactsSearch.isIconified)
+        contactsSearch.clearFocus()
+        contactsSearch.findViewById<View>(androidx.appcompat.R.id.search_plate).performClick()
+        val contactsInput = contactsSearch.findViewById<EditText>(androidx.appcompat.R.id.search_src_text)
+        assertTrue(contactsInput.hasFocus())
+    }
+
+    @Test
+    fun `custom ussd picker popup shows modern card list, filters workflows, and launches run confirmation`() = runBlocking {
+        app.container.workflowRepository.saveCustomWorkflow(null, "Float Balance", "*171#", "6, <pin>", 0, true)
+        app.container.workflowRepository.saveCustomWorkflow(null, "Commission Check", "*171#", "7, 2, <pin>", 1, true)
+        app.container.workflowRepository.saveCustomWorkflow(null, "EVD Topup", "*171#", "3, 1, <phoneNumber>, <amount>, <pin>", 0, true)
+
+        val mainActivity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        repeat(6) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+
+        mainActivity.findViewById<Button>(R.id.custom_ussd_button).performClick()
+        repeat(8) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+
+        val dialog = ShadowDialog.getLatestDialog()
+        assertNotNull(dialog)
+        assertTrue(dialog.isShowing)
+
+        val recycler = dialog.findViewById<RecyclerView>(R.id.custom_ussd_picker_recycler)
+        assertEquals(3, recycler.adapter?.itemCount)
+
+        // Filter via the search edit box inside the popup
+        val searchEdit = dialog.findViewById<EditText>(R.id.custom_ussd_picker_search_edit)
+        assertEquals(View.VISIBLE, dialog.findViewById<View>(R.id.custom_ussd_picker_search_box).visibility)
+        searchEdit.setText("Commission")
+        ShadowLooper.idleMainLooper()
+        assertEquals(1, recycler.adapter?.itemCount)
+
+        // Measure, layout, and tap the filtered workflow card to run it
+        recycler.measure(400, 800)
+        recycler.layout(0, 0, 400, 800)
+        val holder = recycler.findViewHolderForAdapterPosition(0)
+        assertNotNull(holder)
+        assertEquals("Commission Check", holder!!.itemView.findViewById<TextView>(R.id.picker_ussd_name).text.toString())
+        assertEquals("SIM 2", holder.itemView.findViewById<TextView>(R.id.picker_ussd_sim_badge).text.toString())
+        holder.itemView.performClick()
+        repeat(8) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+
+        // Confirmation dialog appears after picking workflow
+        val confirmDialog = ShadowDialog.getLatestDialog()
+        assertNotNull(confirmDialog)
+        assertTrue(confirmDialog !== dialog)
+        assertTrue(confirmDialog.isShowing)
     }
 }

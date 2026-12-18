@@ -99,6 +99,7 @@ class ReportsActivity : AppCompatActivity() {
     private fun setupExportButtons() {
         binding.exportCsvButton.setOnClickListener {
             val slug = currentPeriod.name.lowercase(Locale.US)
+            app.container.appLockManager.suppressNextBackgroundLock()
             saveCsvLauncher.launch("wapp_report_${slug}_${System.currentTimeMillis()}.csv")
         }
 
@@ -119,6 +120,7 @@ class ReportsActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_STREAM, shareUri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                app.container.appLockManager.suppressNextBackgroundLock()
                 startActivity(Intent.createChooser(shareIntent, getString(R.string.share_report_chooser)))
             }
         }
@@ -144,6 +146,7 @@ class ReportsActivity : AppCompatActivity() {
                         putExtra(Intent.EXTRA_STREAM, uri)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
+                    app.container.appLockManager.suppressNextBackgroundLock()
                     startActivity(Intent.createChooser(shareIntent, getString(R.string.share_report_chooser)))
                 }.onFailure { err ->
                     Toast.makeText(

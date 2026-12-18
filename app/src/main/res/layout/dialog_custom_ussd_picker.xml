@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/custom_ussd_picker_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/wapp_surface"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/wapp_spacing_md"
+    android:paddingTop="@dimen/wapp_spacing_sm"
+    android:paddingBottom="@dimen/wapp_spacing_md">
+
+    <!-- Drag Handle -->
+    <View
+        android:layout_width="38dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="@dimen/wapp_spacing_md"
+        android:background="@drawable/sheet_drag_handle_bg" />
+
+    <!-- Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/custom_ussd_picker_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/plus_jakarta_sans"
+                android:text="@string/select_custom_ussd"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/custom_ussd_picker_subtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/custom_ussd_picker_manage_btn"
+            style="@style/Widget.Wapp.Button.Text"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/custom_ussd_picker_manage"
+            app:icon="@drawable/ic_tune"
+            app:iconGravity="textStart" />
+    </LinearLayout>
+
+    <!-- Full-pill Search Box (tapping anywhere activates input) -->
+    <LinearLayout
+        android:id="@+id/custom_ussd_picker_search_box"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_sm"
+        android:background="@drawable/search_pill_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:minHeight="@dimen/wapp_min_touch_target"
+        android:orientation="horizontal"
+        android:paddingStart="14dp"
+        android:paddingEnd="4dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_search"
+            app:tint="@color/wapp_text_secondary" />
+
+        <EditText
+            android:id="@+id/custom_ussd_picker_search_edit"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:hint="@string/custom_ussd_picker_search_hint"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:minHeight="@dimen/wapp_min_touch_target"
+            android:textColor="@color/wapp_text_primary"
+            android:textColorHint="@color/wapp_hint"
+            android:textSize="14sp" />
+
+        <ImageButton
+            android:id="@+id/custom_ussd_picker_search_clear"
+            android:layout_width="@dimen/wapp_min_touch_target"
+            android:layout_height="@dimen/wapp_min_touch_target"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/content_desc_clear_search"
+            android:src="@drawable/ic_close"
+            android:visibility="gone"
+            app:tint="@color/wapp_text_secondary" />
+    </LinearLayout>
+
+    <!-- Workflows List -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/custom_ussd_picker_recycler"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_md"
+        android:clipToPadding="false"
+        android:overScrollMode="ifContentScrolls"
+        android:scrollbars="vertical" />
+
+    <!-- Empty search state -->
+    <TextView
+        android:id="@+id/custom_ussd_picker_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingVertical="@dimen/wapp_spacing_lg"
+        android:text="@string/custom_ussd_picker_empty_search"
+        android:textColor="@color/wapp_text_secondary"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</LinearLayout>

@@ -27,9 +27,10 @@ class AppLockManager(
     private var startedActivityCount = 0
     private var lastUserInteractionMs: Long = elapsedRealtimeProvider()
     private var pendingLockAfterUssd = false
+    private var suppressNextBackgroundLock = false
     private var currentForegroundActivity: Activity? = null
 
-    private val _isLocked = MutableStateFlow(false)
+    private val _isLocked = MutableStateFlow(storage.isAppLockEnabled())
     val isLocked: StateFlow<Boolean> = _isLocked.asStateFlow()
 
     fun isEnabled(): Boolean = storage.isAppLockEnabled()
@@ -80,6 +81,18 @@ class AppLockManager(
         storage.clearPasscode()
         _isLocked.value = false
         pendingLockAfterUssd = false
+        suppressNextBackgroundLock = false
+    }
+
+    /**
+     * Marks an imminent in-app system sheet/picker/OAuth launch so returning immediately
+     * from the system chooser does not falsely interrupt the user with the lock screen.
+     * Inactivity timeout still applies if the user stays away past timeoutMinutes.
+     */
+    fun suppressNextBackgroundLock() {
+        if (storage.isAppLockEnabled()) {
+            suppressNextBackgroundLock = true
+        }
     }
 
     /**
@@ -174,6 +187,7 @@ class AppLockManager(
 
     override fun onActivityResumed(activity: Activity) {
         currentForegroundActivity = activity
+        suppressNextBackgroundLock = false
         val exempt = isLockExemptActivity(activity)
         if (evaluateTimeoutOnActivityResume(exempt)) {
             launchLockScreen(activity)
@@ -188,7 +202,20 @@ class AppLockManager(
 
     override fun onActivityStopped(activity: Activity) {
         startedActivityCount = (startedActivityCount - 1).coerceAtLeast(0)
-        // Background events do NOT reset lastUserInteractionMs.
+        if (startedActivityCount == 0 &&
+            storage.isAppLockEnabled() &&
+            !activity.isChangingConfigurations
+        ) {
+            val closingRoot = activity.isTaskRoot && activity.isFinishing
+            if (ussdSessionActiveProvider()) {
+                // Background events do NOT interrupt active USSD or reset lastUserInteractionMs.
+            } else if (suppressNextBackgroundLock && !closingRoot) {
+                suppressNextBackgroundLock = false
+            } else {
+                _isLocked.value = true
+                pendingLockAfterUssd = false
+            }
+        }
     }
 
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}

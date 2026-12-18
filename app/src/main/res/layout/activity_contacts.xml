@@ -37,11 +37,13 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="@dimen/wapp_spacing_sm"
             android:background="@drawable/search_pill_bg"
-            android:iconifiedByDefault="false"
+            android:clickable="true"
+            android:focusable="true"
             android:minHeight="@dimen/wapp_min_touch_target"
             android:paddingHorizontal="6dp"
-            android:queryHint="@string/search_contacts_hint"
-            app:queryBackground="@android:color/transparent" />
+            app:iconifiedByDefault="false"
+            app:queryBackground="@android:color/transparent"
+            app:queryHint="@string/search_contacts_hint" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/addContactButton"

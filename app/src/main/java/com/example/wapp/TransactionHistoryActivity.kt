@@ -99,6 +99,7 @@ class TransactionHistoryActivity : AppCompatActivity() {
         binding.topAppBar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_export_csv -> {
+                    app.container.appLockManager.suppressNextBackgroundLock()
                     exportCsvLauncher.launch("wapp_filtered_history_${System.currentTimeMillis()}.csv")
                     true
                 }
@@ -148,6 +149,7 @@ class TransactionHistoryActivity : AppCompatActivity() {
     }
 
     private fun setupFilters() {
+        SearchViewHelper.enableFullBoxClick(binding.searchView)
         binding.searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String?): Boolean {
                 applyFilters()

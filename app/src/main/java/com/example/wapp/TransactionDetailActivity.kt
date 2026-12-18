@@ -212,6 +212,7 @@ class TransactionDetailActivity : AppCompatActivity() {
             putExtra(Intent.EXTRA_SUBJECT, "Wapp Receipt ${ReceiptGenerator.shortReceiptId(record.id)}")
             putExtra(Intent.EXTRA_TEXT, text)
         }
+        app.container.appLockManager.suppressNextBackgroundLock()
         startActivity(Intent.createChooser(shareIntent, getString(R.string.receipt_share_chooser)))
     }
 
@@ -239,6 +240,7 @@ class TransactionDetailActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_SUBJECT, "Wapp Receipt ${ReceiptGenerator.shortReceiptId(record.id)}")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
+                app.container.appLockManager.suppressNextBackgroundLock()
                 startActivity(Intent.createChooser(pdfIntent, getString(R.string.receipt_share_chooser)))
             } catch (e: Exception) {
                 Toast.makeText(
