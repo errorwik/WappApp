@@ -33,9 +33,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.wapp.data.local.entity.ContactEntity
 import com.example.wapp.data.repository.LimitRepository
+import com.example.wapp.data.repository.TransactionRepository
 import com.example.wapp.databinding.ActivityMainBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -46,6 +50,8 @@ class MainActivity : AppCompatActivity() {
     private var phoneTextWatcher: TextWatcher? = null
     private var isUpdatingPhoneText = false
     private var userManuallyChangedSim = false
+    private var lastTransactionTapMs = 0L
+    private var activeTransactionDialog: AlertDialog? = null
 
     private val ussdResponseListener: (String) -> Unit = { response ->
         runOnUiThread {
@@ -415,25 +421,44 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.cashInButton.setOnClickListener {
-            if (canPerformAction { it.permissions.canRunTransactions }) handleCashIn()
+            if (!isRapidDuplicateTap() && canPerformAction { it.permissions.canRunTransactions }) handleCashIn()
         }
         binding.cashOutButton.setOnClickListener {
-            if (canPerformAction { it.permissions.canRunTransactions }) handleCashOut()
+            if (!isRapidDuplicateTap() && canPerformAction { it.permissions.canRunTransactions }) handleCashOut()
         }
         binding.airtimeButton.setOnClickListener {
-            if (canPerformAction { it.permissions.canRunTransactions }) handleAirtime()
+            if (!isRapidDuplicateTap() && canPerformAction { it.permissions.canRunTransactions }) handleAirtime()
         }
         binding.payMerchantButton.setOnClickListener {
-            if (canPerformAction { it.permissions.canRunTransactions }) handlePayMerchant()
+            if (!isRapidDuplicateTap() && canPerformAction { it.permissions.canRunTransactions }) handlePayMerchant()
         }
         binding.customUssdButton.setOnClickListener {
-            if (canPerformAction { it.permissions.canRunTransactions }) handleCustomUssd()
+            if (!isRapidDuplicateTap() && canPerformAction { it.permissions.canRunTransactions }) handleCustomUssd()
         }
         binding.createCustomButton.setOnClickListener {
             if (canPerformAction { it.permissions.canEditCustomUssd }) {
                 startActivity(Intent(this, CustomUssdActivity::class.java))
             }
         }
+    }
+
+    private fun isRapidDuplicateTap(): Boolean {
+        if (activeTransactionDialog?.isShowing == true) return true
+        val now = System.currentTimeMillis()
+        if (now - lastTransactionTapMs < 700L) return true
+        lastTransactionTapMs = now
+        return false
+    }
+
+    private fun openReceiptForTransaction(transactionId: String) {
+        val intent = Intent(this, TransactionDetailActivity::class.java).apply {
+            putExtra(TransactionDetailActivity.EXTRA_TRANSACTION_ID, transactionId)
+        }
+        startActivity(intent)
+    }
+
+    private fun formatShortTime(timestampMillis: Long): String {
+        return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestampMillis))
     }
 
     private fun setupTopAppBarMenu() {
@@ -651,7 +676,7 @@ class MainActivity : AppCompatActivity() {
 
         val showConfirm = {
             val formattedAmount = InputValidator.formatPesewas(amountPesewas)
-            AlertDialog.Builder(this)
+            activeTransactionDialog = AlertDialog.Builder(this)
                 .setTitle(R.string.confirm_transaction_title)
                 .setMessage(
                     getString(
@@ -679,27 +704,60 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             app.ensureInitialized()
-            val isDuplicate = app.container.transactionRepository.hasRecentDuplicate(
+            when (val risk = app.container.transactionRepository.assessDoubleTransferRisk(
                 type = type,
                 number = number,
-                amountPesewas = amountPesewas
-            )
-            if (isDuplicate) {
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle(R.string.duplicate_warning_title)
-                    .setMessage(
-                        getString(
-                            R.string.duplicate_warning_message,
-                            type,
-                            number.ifBlank { "-" },
-                            InputValidator.formatPesewas(amountPesewas)
+                amountPesewas = amountPesewas,
+                businessId = activeBusinessId()
+            )) {
+                is TransactionRepository.DoubleTransferAssessment.BlockedUnresolved -> {
+                    val existing = risk.existing
+                    activeTransactionDialog = AlertDialog.Builder(this@MainActivity)
+                        .setTitle(R.string.double_transfer_blocked_title)
+                        .setMessage(
+                            getString(
+                                R.string.double_transfer_blocked_message,
+                                existing.type,
+                                InputValidator.formatPesewas(existing.amountPesewas),
+                                existing.phone.ifBlank { "-" },
+                                formatShortTime(existing.timestampMillis),
+                                existing.status.name
+                            )
                         )
-                    )
-                    .setPositiveButton(R.string.proceed_anyway) { _, _ -> showConfirm() }
-                    .setNegativeButton(R.string.cancel, null)
-                    .show()
-            } else {
-                showConfirm()
+                        .setPositiveButton(R.string.btn_open_receipt_verify) { _, _ ->
+                            openReceiptForTransaction(existing.id)
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+
+                is TransactionRepository.DoubleTransferAssessment.WarnAlreadySucceeded -> {
+                    val existing = risk.existing
+                    val ref = ReceiptGenerator.extractNetworkReference(existing.responseText, existing.reference)
+                    val refSuffix = if (ref.isNotBlank()) " (Ref: $ref)" else ""
+                    activeTransactionDialog = AlertDialog.Builder(this@MainActivity)
+                        .setTitle(R.string.double_transfer_success_title)
+                        .setMessage(
+                            getString(
+                                R.string.double_transfer_success_message,
+                                existing.type,
+                                InputValidator.formatPesewas(existing.amountPesewas),
+                                existing.phone.ifBlank { "-" },
+                                formatShortTime(existing.timestampMillis),
+                                refSuffix
+                            )
+                        )
+                        .setPositiveButton(R.string.btn_send_again_anyway) { _, _ -> showConfirm() }
+                        .setNeutralButton(R.string.btn_open_receipt_verify) { _, _ ->
+                            openReceiptForTransaction(existing.id)
+                        }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+
+                TransactionRepository.DoubleTransferAssessment.Clear -> {
+                    showConfirm()
+                }
             }
         }
     }
@@ -754,6 +812,9 @@ class MainActivity : AppCompatActivity() {
                 newSequence = steps,
                 transactionId = pendingRecord.id,
                 dialCode = dialCode,
+                transactionType = type,
+                recipientNumber = number,
+                amountPesewas = amountPesewas,
                 onStepAudit = { txId, stepIndex, stepType, promptText, selection ->
                     if (txId != null) {
                         txRepo.recordPromptStep(txId, stepIndex, stepType, promptText, selection)

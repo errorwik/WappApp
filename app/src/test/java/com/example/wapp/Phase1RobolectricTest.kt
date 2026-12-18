@@ -67,7 +67,7 @@ class Phase1RobolectricTest {
     }
 
     @Test
-    fun `main activity keeps views and allows +233 phone input`() {
+    fun `main activity keeps views and restricts phone input to numbers and plus`() {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         assertNotNull(activity.findViewById(R.id.amount_edit))
         assertNotNull(activity.findViewById(R.id.phone_edit))
@@ -79,8 +79,17 @@ class Phase1RobolectricTest {
         assertNotNull(activity.findViewById(R.id.create_custom_button))
 
         val phoneEdit = activity.findViewById<EditText>(R.id.phone_edit)
+        assertEquals(
+            android.text.InputType.TYPE_CLASS_PHONE,
+            phoneEdit.inputType and android.text.InputType.TYPE_MASK_CLASS
+        )
         phoneEdit.setText("+233244123456")
         assertEquals("+233244123456", phoneEdit.text.toString())
+
+        // DigitsKeyListener should reject alphabetic characters
+        val listener = phoneEdit.keyListener as android.text.InputFilter
+        val filtered = listener.filter("abc0244xyz", 0, 10, android.text.SpannableStringBuilder(), 0, 0)
+        assertEquals("0244", filtered?.toString() ?: "")
     }
 
     @Test

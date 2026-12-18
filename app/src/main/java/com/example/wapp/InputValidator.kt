@@ -114,12 +114,16 @@ object InputValidator {
             "unable to process",
             "connection problem",
             "invalid mmi",
+            "mmi code",
             "timed out",
             "timeout",
             "declined",
             "not registered",
             "does not exist",
+            "exceeded",
             "unsuccessful",
+            "terminated",
+            "try again later",
             "error"
         )
         if (failurePatterns.any { lower.contains(it) }) {
@@ -134,16 +138,42 @@ object InputValidator {
             "cash in of",
             "cash out of",
             "cashout of",
+            "payment made",
             "payment of",
+            "credited",
+            "confirmed",
+            "new balance",
+            "your balance",
+            "current balance",
             "airtime",
             "financial transaction id",
             "transaction id:",
-            "external transaction id"
+            "external transaction id",
+            "transaction reference"
         )
         if (successPatterns.any { lower.contains(it) }) {
             return TransactionStatus.SUCCESS
         }
 
         return TransactionStatus.UNKNOWN
+    }
+
+    /**
+     * Detects transient Android/carrier loading banners (e.g. "USSD code running...")
+     * so the accessibility engine does not terminate before the real provider screen appears.
+     */
+    fun isTransientUssdPrompt(prompt: String): Boolean {
+        val lower = prompt.trim().lowercase()
+        if (lower.isEmpty()) return true
+        val transientPhrases = listOf(
+            "ussd code running",
+            "running...",
+            "please wait",
+            "processing your request",
+            "dialing",
+            "dialling",
+            "connecting..."
+        )
+        return transientPhrases.any { lower == it || (lower.length < 48 && lower.contains(it)) }
     }
 }

@@ -174,4 +174,67 @@ class UssdEngineStateMachineTest {
         val cancelled = sm4.cancel() as UssdEngineStateMachine.Action.HandOffToUser
         assertEquals(TransactionStatus.CANCELLED, cancelled.status)
     }
+
+    @Test
+    fun `ignores transient USSD running banner after PIN and captures real provider screen`() {
+        val sm = UssdEngineStateMachine()
+        sm.start(
+            listOf(
+                Step(StepType.AUTO, "0244123456"),
+                Step(StepType.PIN)
+            ),
+            txId = "tx-transient"
+        )
+
+        val s0 = sm.onScreenEvent(ussdDialog("Enter number", pkg = "com.transsion.dialer"))
+        assertTrue(s0 is UssdEngineStateMachine.Action.SetTextAndSend)
+        sm.onAutoStepDispatched(true)
+
+        val pinStep = sm.onScreenEvent(ussdDialog("Enter MM PIN", pkg = "com.transsion.dialer"))
+        assertTrue(pinStep is UssdEngineStateMachine.Action.PauseForPin)
+
+        // Carrier shows transient spinner after PIN — must NOT terminate session early
+        val spinner = sm.onScreenEvent(
+            ussdDialog("USSD code running...", hasInput = false, hasOk = false, pkg = "com.transsion.dialer")
+        )
+        assertEquals(UssdEngineStateMachine.Action.NoOp, spinner)
+        assertTrue(sm.isActive())
+
+        // Real provider confirmation arrives without explicit OK button label detected -> still captured!
+        val realResult = sm.onScreenEvent(
+            ussdDialog(
+                "Payment made for GHS 100.00 to 0244123456. Financial Transaction Id: 55443322",
+                hasInput = false,
+                hasOk = false,
+                pkg = "com.transsion.dialer"
+            )
+        )
+        assertTrue(realResult is UssdEngineStateMachine.Action.CompleteSession)
+        val completed = realResult as UssdEngineStateMachine.Action.CompleteSession
+        assertEquals(TransactionStatus.SUCCESS, completed.status)
+        assertTrue(completed.finalResponse.contains("55443322"))
+        assertFalse(sm.isActive())
+    }
+
+    @Test
+    fun `unexpected USSD dismiss marks unknown and provider notification completes active grace session`() {
+        val sm1 = UssdEngineStateMachine()
+        sm1.start(listOf(Step(StepType.PIN)), txId = "tx-drop")
+        sm1.onScreenEvent(ussdDialog("Enter PIN"))
+        val dropped = sm1.onUssdDialogClosedUnexpectedly()
+        assertTrue(dropped is UssdEngineStateMachine.Action.HandOffToUser)
+        assertEquals(TransactionStatus.UNKNOWN, (dropped as UssdEngineStateMachine.Action.HandOffToUser).status)
+        assertFalse(sm1.isActive())
+
+        val sm2 = UssdEngineStateMachine()
+        sm2.start(listOf(Step(StepType.PIN)), txId = "tx-notif")
+        sm2.onScreenEvent(ussdDialog("Enter PIN"))
+        val resolved = sm2.resolveFromProviderNotification(
+            status = TransactionStatus.SUCCESS,
+            responseText = "MobileMoney: You have sent GHS 50.00 to 0244123456. Financial Transaction Id: 778899"
+        )
+        assertTrue(resolved is UssdEngineStateMachine.Action.CompleteSession)
+        assertEquals(TransactionStatus.SUCCESS, (resolved as UssdEngineStateMachine.Action.CompleteSession).status)
+        assertFalse(sm2.isActive())
+    }
 }

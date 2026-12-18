@@ -94,6 +94,20 @@ interface TransactionDao {
 
     @Query(
         """
+        SELECT * FROM transactions
+        WHERE amountPesewas = :amountPesewas
+          AND timestampMillis >= :sinceMillis
+          AND status NOT IN ('FAILED', 'CANCELLED')
+        ORDER BY timestampMillis DESC
+        """
+    )
+    suspend fun getRecentNonFailedMatchingAmount(
+        amountPesewas: Long,
+        sinceMillis: Long
+    ): List<TransactionEntity>
+
+    @Query(
+        """
         SELECT COALESCE(SUM(amountPesewas), 0) FROM transactions
         WHERE businessId = :businessId
           AND type = :type
@@ -118,6 +132,7 @@ interface TransactionDao {
         UPDATE transactions
         SET status = :status,
             responseText = COALESCE(:responseText, responseText),
+            reference = CASE WHEN :reference != '' THEN :reference ELSE reference END,
             syncState = CASE WHEN syncState = 'SYNCED' THEN 'WAITING' ELSE syncState END,
             updatedAt = :updatedAt
         WHERE id = :id
@@ -127,6 +142,7 @@ interface TransactionDao {
         id: String,
         status: TransactionStatus,
         responseText: String?,
+        reference: String = "",
         updatedAt: Long = System.currentTimeMillis()
     )
 

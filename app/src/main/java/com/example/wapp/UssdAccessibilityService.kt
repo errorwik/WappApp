@@ -2,6 +2,7 @@ package com.example.wapp
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.Notification
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -18,11 +19,28 @@ class UssdAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "UssdAccessService"
         private const val STEP_TIMEOUT_MS = 45_000L
+        private const val PIN_TIMEOUT_MS = 120_000L
+        private const val USSD_DISMISS_GRACE_MS = 5_000L
+
+        private val ACTION_BUTTON_LABELS = setOf(
+            "send", "reply", "submit", "ok", "cancel", "close", "dismiss", "done", "got it", "confirm"
+        )
 
         private val stateMachine = UssdEngineStateMachine()
         private val mainHandler = Handler(Looper.getMainLooper())
         private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private var timeoutRunnable: Runnable? = null
+        private var dismissGraceRunnable: Runnable? = null
+
+        private data class ActiveTxMetadata(
+            val transactionId: String,
+            val type: String,
+            val number: String,
+            val amountPesewas: Long
+        )
+
+        @Volatile
+        private var activeTxMeta: ActiveTxMetadata? = null
 
         @Volatile
         private var onSessionFinished: ((String?, TransactionStatus, String) -> Unit)? = null
@@ -36,18 +54,32 @@ class UssdAccessibilityService : AccessibilityService() {
             newSequence: List<Step>,
             transactionId: String? = null,
             dialCode: String = "*171#",
+            transactionType: String = "",
+            recipientNumber: String = "",
+            amountPesewas: Long = 0L,
             onFinalSent: (() -> Unit)? = null,
             onStepAudit: (suspend (String?, Int, StepType, String, String?) -> Unit)? = null,
             onFinished: ((String?, TransactionStatus, String) -> Unit)? = null
         ): Boolean {
             val initialSnapshot = stateMachine.start(newSequence, transactionId, dialCode) ?: return false
+            activeTxMeta = if (!transactionId.isNullOrBlank()) {
+                ActiveTxMetadata(
+                    transactionId = transactionId,
+                    type = transactionType,
+                    number = recipientNumber,
+                    amountPesewas = amountPesewas
+                )
+            } else {
+                null
+            }
             onStepRecorded = onStepAudit
             onSessionFinished = { txId, status, response ->
                 onFinalSent?.invoke()
                 onFinished?.invoke(txId, status, response)
             }
+            cancelDismissGrace()
             UssdEventBus.updateSession(initialSnapshot)
-            scheduleTimeout()
+            scheduleTimeout(STEP_TIMEOUT_MS)
             Log.d(TAG, "Sequence started with ${newSequence.size} steps")
             return true
         }
@@ -64,6 +96,8 @@ class UssdAccessibilityService : AccessibilityService() {
 
         fun stopSequence() {
             cancelTimeout()
+            cancelDismissGrace()
+            activeTxMeta = null
             stateMachine.reset()
             onSessionFinished = null
             onStepRecorded = null
@@ -74,41 +108,102 @@ class UssdAccessibilityService : AccessibilityService() {
         fun reset() = stopSequence()
 
         private fun handleTerminalAction(action: UssdEngineStateMachine.Action) {
-            if (action is UssdEngineStateMachine.Action.HandOffToUser) {
-                cancelTimeout()
-                val txId = stateMachine.transactionId
-                val callback = onSessionFinished
-                onSessionFinished = null
-                onStepRecorded = null
-                UssdEventBus.updateSession(stateMachine.snapshot(action.reason))
-                UssdEventBus.post(action.reason)
-                callback?.invoke(txId, action.status, action.reason)
+            when (action) {
+                is UssdEngineStateMachine.Action.CompleteSession -> {
+                    cancelTimeout()
+                    cancelDismissGrace()
+                    val txId = stateMachine.transactionId
+                    val meta = activeTxMeta
+                    activeTxMeta = null
+                    val callback = onSessionFinished
+                    onSessionFinished = null
+                    onStepRecorded = null
+                    if (action.status == TransactionStatus.UNKNOWN && meta != null) {
+                        ProviderResponseMatcher.registerPendingVerification(
+                            transactionId = meta.transactionId,
+                            type = meta.type,
+                            number = meta.number,
+                            amountPesewas = meta.amountPesewas
+                        )
+                    } else if (meta != null) {
+                        ProviderResponseMatcher.unregister(meta.transactionId)
+                    }
+                    UssdEventBus.updateSession(stateMachine.snapshot("Session finished"))
+                    UssdEventBus.post(action.finalResponse)
+                    callback?.invoke(txId, action.status, action.finalResponse)
+                }
+
+                is UssdEngineStateMachine.Action.HandOffToUser -> {
+                    cancelTimeout()
+                    cancelDismissGrace()
+                    val txId = stateMachine.transactionId
+                    val meta = activeTxMeta
+                    activeTxMeta = null
+                    val callback = onSessionFinished
+                    onSessionFinished = null
+                    onStepRecorded = null
+                    if (action.status == TransactionStatus.UNKNOWN && meta != null) {
+                        ProviderResponseMatcher.registerPendingVerification(
+                            transactionId = meta.transactionId,
+                            type = meta.type,
+                            number = meta.number,
+                            amountPesewas = meta.amountPesewas
+                        )
+                    } else if (meta != null) {
+                        ProviderResponseMatcher.unregister(meta.transactionId)
+                    }
+                    UssdEventBus.updateSession(stateMachine.snapshot(action.reason))
+                    UssdEventBus.post(action.reason)
+                    callback?.invoke(txId, action.status, action.reason)
+                }
+
+                else -> Unit
             }
         }
 
-        private fun scheduleTimeout() {
+        private fun scheduleTimeout(durationMs: Long = STEP_TIMEOUT_MS) {
             cancelTimeout()
             val runnable = Runnable {
                 val action = stateMachine.onTimeout()
                 handleTerminalAction(action)
             }
             timeoutRunnable = runnable
-            mainHandler.postDelayed(runnable, STEP_TIMEOUT_MS)
+            mainHandler.postDelayed(runnable, durationMs)
         }
 
         private fun cancelTimeout() {
             timeoutRunnable?.let { mainHandler.removeCallbacks(it) }
             timeoutRunnable = null
         }
+
+        private fun scheduleDismissGrace() {
+            if (dismissGraceRunnable != null) return
+            val runnable = Runnable {
+                dismissGraceRunnable = null
+                if (stateMachine.isActive()) {
+                    val action = stateMachine.onUssdDialogClosedUnexpectedly()
+                    handleTerminalAction(action)
+                }
+            }
+            dismissGraceRunnable = runnable
+            mainHandler.postDelayed(runnable, USSD_DISMISS_GRACE_MS)
+        }
+
+        private fun cancelDismissGrace() {
+            dismissGraceRunnable?.let { mainHandler.removeCallbacks(it) }
+            dismissGraceRunnable = null
+        }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         val info = AccessibilityServiceInfo().apply {
-            eventTypes =
-                AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            eventTypes = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED or
+                AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED or
+                AccessibilityEvent.TYPE_WINDOWS_CHANGED or
+                AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED
             feedbackType = AccessibilityServiceInfo.FEEDBACK_GENERIC
-            packageNames = UssdEngineStateMachine.ALLOWED_USSD_PACKAGES.toTypedArray()
+            packageNames = null
             flags = AccessibilityServiceInfo.DEFAULT or
                 AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         }
@@ -117,25 +212,57 @@ class UssdAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        if (!stateMachine.isActive()) return
+        val active = stateMachine.isActive()
+        val pendingFollowUp = ProviderResponseMatcher.hasPendingVerifications()
+        if (!active && !pendingFollowUp) return
+
+        if (event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+            handleNotificationEvent(event)
+            return
+        }
+
+        if (!active) return
+
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
 
-        val root = rootInActiveWindow ?: return
-        val pkg = root.packageName?.toString() ?: return
+        val ussdRoot = findActiveUssdRoot()
+        if (ussdRoot == null) {
+            // If USSD dialog vanished while post-PIN / awaiting result, wait brief grace window then finalize UNKNOWN
+            if ((event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
+                    event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) &&
+                stateMachine.isPostSubmissionPhase()
+            ) {
+                UssdEventBus.updateSession(
+                    stateMachine.snapshot("USSD closed — checking for provider confirmation…")
+                )
+                scheduleDismissGrace()
+            }
+            return
+        }
+
+        cancelDismissGrace()
+        val pkg = ussdRoot.packageName?.toString() ?: return
         if (pkg !in UssdEngineStateMachine.ALLOWED_USSD_PACKAGES) return
 
-        val textNodes = findNodesByClass(root, "android.widget.TextView")
-        val promptText = textNodes
-            .mapNotNull { it.text?.toString()?.trim() }
-            .filter { it.isNotEmpty() }
-            .joinToString("\n")
+        val extractedFromNodes = collectDialogText(ussdRoot)
+        val fallbackEventText = event.text
+            ?.mapNotNull { it?.toString()?.trim() }
+            ?.filter { it.isNotEmpty() && it.lowercase() !in ACTION_BUTTON_LABELS }
+            ?.joinToString("\n")
+            .orEmpty()
+        val promptText = extractedFromNodes.ifBlank { fallbackEventText }
         if (promptText.isBlank()) return
 
-        val editTexts = findNodesByClass(root, "android.widget.EditText")
-        val sendBtn = findActionButton(root, listOf("Send", "Reply", "Submit"))
-        val okBtn = findActionButton(root, listOf("OK", "Ok", "Close", "Dismiss"))
+        val editTexts = findNodesByClassSuffix(ussdRoot, "EditText")
+        val sendBtn = findActionButton(ussdRoot, listOf("Send", "Reply", "Submit"))
+        val okBtn = findActionButton(
+            ussdRoot,
+            listOf("OK", "Ok", "Close", "Dismiss", "Done", "Got it", "Confirm"),
+            allowAnyDialogButton = editTexts.isEmpty()
+        )
 
         val screen = UssdEngineStateMachine.ScreenSnapshot(
             packageName = pkg,
@@ -167,7 +294,7 @@ class UssdAccessibilityService : AccessibilityService() {
                 if (postDispatch != null) {
                     handleTerminalAction(postDispatch)
                 } else {
-                    scheduleTimeout()
+                    scheduleTimeout(STEP_TIMEOUT_MS)
                     val msg = if (stateMachine.state == UssdEngineState.AWAITING_RESULT) {
                         "Waiting for network response…"
                     } else {
@@ -178,7 +305,7 @@ class UssdAccessibilityService : AccessibilityService() {
             }
 
             is UssdEngineStateMachine.Action.PauseForPin -> {
-                cancelTimeout()
+                scheduleTimeout(PIN_TIMEOUT_MS)
                 // Never read editText.text (Product Rule 1)
                 recordStepAudit(action.stepIndex, StepType.PIN, action.promptText, null)
                 UssdEventBus.updateSession(
@@ -187,7 +314,7 @@ class UssdAccessibilityService : AccessibilityService() {
             }
 
             is UssdEngineStateMachine.Action.PauseForManual -> {
-                cancelTimeout()
+                scheduleTimeout(PIN_TIMEOUT_MS)
                 recordStepAudit(action.stepIndex, action.stepType, action.promptText, null)
                 UssdEventBus.updateSession(
                     stateMachine.snapshot("Paused: Enter value manually in the USSD prompt")
@@ -195,14 +322,7 @@ class UssdAccessibilityService : AccessibilityService() {
             }
 
             is UssdEngineStateMachine.Action.CompleteSession -> {
-                cancelTimeout()
-                val txId = stateMachine.transactionId
-                val callback = onSessionFinished
-                onSessionFinished = null
-                onStepRecorded = null
-                UssdEventBus.updateSession(stateMachine.snapshot("Session finished"))
-                UssdEventBus.post(action.finalResponse)
-                callback?.invoke(txId, action.status, action.finalResponse)
+                handleTerminalAction(action)
                 if (action.clickOk) {
                     okBtn?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
                 }
@@ -211,6 +331,75 @@ class UssdAccessibilityService : AccessibilityService() {
             is UssdEngineStateMachine.Action.HandOffToUser -> {
                 handleTerminalAction(action)
             }
+        }
+    }
+
+    private fun handleNotificationEvent(event: AccessibilityEvent) {
+        val sourcePkg = event.packageName?.toString()
+        if (sourcePkg == packageName) return
+
+        val notification = event.parcelableData as? Notification
+        val extras = notification?.extras
+        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val bigText = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+        val eventBody = event.text
+            ?.mapNotNull { it?.toString()?.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.joinToString(" ")
+            .orEmpty()
+
+        val body = listOfNotNull(
+            bigText?.trim()?.takeIf { it.isNotEmpty() },
+            text?.trim()?.takeIf { it.isNotEmpty() },
+            eventBody.takeIf { it.isNotEmpty() }
+        ).firstOrNull() ?: return
+
+        val combined = listOfNotNull(title?.trim()?.takeIf { it.isNotEmpty() }, body)
+            .joinToString(": ")
+            .trim()
+
+        // 1. If a USSD session is still active (e.g. inside the 5s dismiss grace window), finish it now
+        val meta = activeTxMeta
+        if (stateMachine.isActive() && meta != null) {
+            if (ProviderResponseMatcher.matchesTransactionContext(combined, meta.number, meta.amountPesewas)) {
+                val status = InputValidator.classifyUssdResponse(combined)
+                if (status == TransactionStatus.SUCCESS || status == TransactionStatus.FAILED) {
+                    val action = stateMachine.resolveFromProviderNotification(status, combined)
+                    handleTerminalAction(action)
+                    return
+                }
+            }
+        }
+
+        // 2. Otherwise match against any recent UNKNOWN transaction whose USSD closed unexpectedly
+        val matched = ProviderResponseMatcher.matchNotificationToPending(
+            title = title,
+            body = body,
+            sourcePackage = sourcePkg,
+            ownPackage = packageName
+        ) ?: return
+
+        val wappApp = application as? WappApplication ?: return
+        serviceScope.launch {
+            wappApp.ensureInitialized()
+            wappApp.container.transactionRepository.updateTransactionStatus(
+                transactionId = matched.transactionId,
+                status = matched.status,
+                responseText = matched.responseText
+            )
+            val tx = wappApp.container.transactionRepository.getTransactionById(matched.transactionId)
+            if (tx != null) {
+                WappNotificationHelper.notifyTransactionOutcome(
+                    context = applicationContext,
+                    transactionId = tx.id,
+                    type = tx.type,
+                    amountPesewas = tx.amountPesewas,
+                    number = tx.phone,
+                    status = matched.status
+                )
+            }
+            UssdEventBus.post(matched.responseText)
         }
     }
 
@@ -233,25 +422,78 @@ class UssdAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun findNodesByClass(node: AccessibilityNodeInfo, className: String): List<AccessibilityNodeInfo> {
-        val list = mutableListOf<AccessibilityNodeInfo>()
-        if (node.className?.toString() == className) list.add(node)
+    private fun findActiveUssdRoot(): AccessibilityNodeInfo? {
+        val activeRoot = rootInActiveWindow
+        if (activeRoot != null && activeRoot.packageName?.toString() in UssdEngineStateMachine.ALLOWED_USSD_PACKAGES) {
+            return activeRoot
+        }
+        val windowList = runCatching { windows }.getOrNull() ?: return null
+        for (win in windowList) {
+            val root = runCatching { win.root }.getOrNull() ?: continue
+            if (root.packageName?.toString() in UssdEngineStateMachine.ALLOWED_USSD_PACKAGES) {
+                return root
+            }
+        }
+        return null
+    }
+
+    private fun collectDialogText(root: AccessibilityNodeInfo): String {
+        val lines = LinkedHashSet<String>()
+        collectDialogTextRecursive(root, lines)
+        return lines.joinToString("\n")
+    }
+
+    private fun collectDialogTextRecursive(
+        node: AccessibilityNodeInfo,
+        out: LinkedHashSet<String>
+    ) {
+        val cls = node.className?.toString().orEmpty()
+        val isInputOrButton = cls.endsWith("EditText") || cls.endsWith("Button")
+        if (!isInputOrButton && cls.contains("TextView", ignoreCase = true)) {
+            val txt = node.text?.toString()?.trim().orEmpty()
+            if (txt.isNotEmpty() && txt.lowercase() !in ACTION_BUTTON_LABELS) {
+                out.add(txt)
+            }
+        }
         for (i in 0 until node.childCount) {
-            node.getChild(i)?.let { child -> list.addAll(findNodesByClass(child, className)) }
+            node.getChild(i)?.let { child ->
+                collectDialogTextRecursive(child, out)
+            }
+        }
+    }
+
+    private fun findNodesByClassSuffix(
+        node: AccessibilityNodeInfo,
+        classSuffix: String
+    ): List<AccessibilityNodeInfo> {
+        val list = mutableListOf<AccessibilityNodeInfo>()
+        if (node.className?.toString()?.endsWith(classSuffix) == true) list.add(node)
+        for (i in 0 until node.childCount) {
+            node.getChild(i)?.let { child -> list.addAll(findNodesByClassSuffix(child, classSuffix)) }
         }
         return list
     }
 
-    private fun findActionButton(node: AccessibilityNodeInfo, labels: List<String>): AccessibilityNodeInfo? {
-        val buttons = findNodesByClass(node, "android.widget.Button")
+    private fun findActionButton(
+        node: AccessibilityNodeInfo,
+        labels: List<String>,
+        allowAnyDialogButton: Boolean = false
+    ): AccessibilityNodeInfo? {
+        val buttons = findNodesByClassSuffix(node, "Button")
         for (label in labels) {
             val match = buttons.firstOrNull {
                 it.text?.toString()?.trim()?.equals(label, ignoreCase = true) == true
             }
             if (match != null) return match
         }
-        return buttons.firstOrNull {
-            it.viewIdResourceName == "android:id/button1"
+        val primaryBtn = buttons.firstOrNull { it.viewIdResourceName == "android:id/button1" }
+        if (primaryBtn != null) return primaryBtn
+        if (allowAnyDialogButton) {
+            return buttons.firstOrNull {
+                it.viewIdResourceName == "android:id/button2" ||
+                    it.viewIdResourceName == "android:id/button3"
+            } ?: buttons.firstOrNull()
         }
+        return null
     }
 }

@@ -28,6 +28,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
@@ -185,5 +186,129 @@ class Phase7HardeningRegressionTest {
         assertEquals(1, restoredTxs.size)
         assertEquals(345_75L, restoredTxs.first().amountPesewas)
         assertEquals(TransactionStatus.SUCCESS, restoredTxs.first().status)
+    }
+
+    @Test
+    fun `provider response matcher resolves unresolved transaction from mobile money sms notification`() {
+        ProviderResponseMatcher.clear()
+        val now = 1_750_000_000_000L
+        ProviderResponseMatcher.registerPendingVerification(
+            transactionId = "tx-unknown-1",
+            type = "Cash In",
+            number = "0244123456",
+            amountPesewas = 100_00L,
+            nowMillis = now
+        )
+
+        // Own app notifications must never self-match
+        val selfIgnored = ProviderResponseMatcher.matchNotificationToPending(
+            title = "Wapp",
+            body = "Cash In successful Financial Transaction Id: 111",
+            sourcePackage = "com.example.wapp",
+            ownPackage = "com.example.wapp",
+            nowMillis = now + 5_000L
+        )
+        assertEquals(null, selfIgnored)
+
+        // Carrier SMS notification using +233 format still matches 0244123456 and extracts reference
+        val outcome = ProviderResponseMatcher.matchNotificationToPending(
+            title = "MobileMoney",
+            body = "Cash In of GHS100.00 to 233244123456 confirmed. Financial Transaction Id: 88990011",
+            sourcePackage = "com.google.android.apps.messaging",
+            ownPackage = "com.example.wapp",
+            nowMillis = now + 8_000L
+        )
+        assertNotNull(outcome)
+        assertEquals("tx-unknown-1", outcome!!.transactionId)
+        assertEquals(TransactionStatus.SUCCESS, outcome.status)
+        assertEquals("88990011", outcome.referenceId)
+        assertFalse(ProviderResponseMatcher.hasPendingVerifications(now + 9_000L))
+    }
+
+    @Test
+    fun `double transfer assessment blocks unresolved USSD, warns on success, and allows retries after failure`() = runBlocking {
+        val txRepo = TransactionRepository(inMemoryDb.transactionDao(), inMemoryDb.transactionResponseDao())
+        val now = System.currentTimeMillis()
+
+        // Explicitly FAILED attempt should NOT block retry
+        val failedTx = txRepo.savePendingTransaction(
+            type = "Cash In",
+            number = "0244123456",
+            amountPesewas = 150_00L,
+            simSlot = 0,
+            description = "Failed Cash In"
+        )
+        txRepo.updateTransactionStatus(failedTx.id, TransactionStatus.FAILED, "Invalid PIN")
+        assertTrue(
+            txRepo.assessDoubleTransferRisk("Cash In", "0244123456", 150_00L, nowMillis = now)
+                is TransactionRepository.DoubleTransferAssessment.Clear
+        )
+
+        // Unresolved (UNKNOWN after USSD closed unexpectedly) must BLOCK retry even if entered as +233...
+        val unknownTx = txRepo.savePendingTransaction(
+            type = "Cash In",
+            number = "0244123456",
+            amountPesewas = 150_00L,
+            simSlot = 0,
+            description = "Cash In to 0244123456 @ GHS 150.00"
+        )
+        txRepo.updateTransactionStatus(unknownTx.id, TransactionStatus.UNKNOWN, "USSD closed unexpectedly")
+
+        val blocked = txRepo.assessDoubleTransferRisk("Cash In", "+233244123456", 150_00L, nowMillis = now)
+        assertTrue(blocked is TransactionRepository.DoubleTransferAssessment.BlockedUnresolved)
+        assertEquals(unknownTx.id, (blocked as TransactionRepository.DoubleTransferAssessment.BlockedUnresolved).existing.id)
+
+        // Once resolved as SUCCESS (via SMS notification or manual verification), warns before repeating
+        txRepo.updateTransactionStatus(
+            unknownTx.id,
+            TransactionStatus.SUCCESS,
+            "Cash In successful. Financial Transaction Id: MTN12345"
+        )
+        val warned = txRepo.assessDoubleTransferRisk("Cash In", "0244123456", 150_00L, nowMillis = now)
+        assertTrue(warned is TransactionRepository.DoubleTransferAssessment.WarnAlreadySucceeded)
+        assertEquals("MTN12345", (warned as TransactionRepository.DoubleTransferAssessment.WarnAlreadySucceeded).existing.reference)
+    }
+
+    @Test
+    fun `main activity blocks double transfer when previous USSD ended UNKNOWN and routes to receipt verification`() = runBlocking {
+        val unresolved = app.container.transactionRepository.savePendingTransaction(
+            type = "Cash In",
+            number = "0244123456",
+            amountPesewas = 100_00L,
+            simSlot = 0,
+            description = "Cash In to 0244123456 @ GHS 100.00"
+        )
+        app.container.transactionRepository.updateTransactionStatus(
+            unresolved.id,
+            TransactionStatus.UNKNOWN,
+            "USSD closed after PIN"
+        )
+
+        val main = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        repeat(6) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(20)
+        }
+
+        main.findViewById<android.widget.EditText>(R.id.amount_edit).setText("100")
+        main.findViewById<android.widget.EditText>(R.id.phone_edit).setText("0244123456")
+        main.findViewById<Button>(R.id.cash_in_button).performClick()
+
+        repeat(8) {
+            ShadowLooper.idleMainLooper()
+            Thread.sleep(25)
+        }
+
+        val dialog = ShadowDialog.getLatestDialog() as? androidx.appcompat.app.AlertDialog
+        assertNotNull(dialog)
+        val openReceiptBtn = dialog!!.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+        assertEquals(context.getString(R.string.btn_open_receipt_verify), openReceiptBtn.text.toString())
+        openReceiptBtn.performClick()
+        ShadowLooper.idleMainLooper()
+
+        val startedIntent = shadowOf(main).nextStartedActivity
+        assertNotNull(startedIntent)
+        assertEquals(TransactionDetailActivity::class.java.name, startedIntent.component?.className)
+        assertEquals(unresolved.id, startedIntent.getStringExtra(TransactionDetailActivity.EXTRA_TRANSACTION_ID))
     }
 }

@@ -9,10 +9,19 @@ class UssdEngineStateMachine {
     companion object {
         val ALLOWED_USSD_PACKAGES = setOf(
             "com.android.phone",
+            "com.android.server.telecom",
             "com.google.android.dialer",
             "com.samsung.android.dialer",
             "com.samsung.android.incallui",
-            "com.android.dialer"
+            "com.android.dialer",
+            "com.mediatek.phone",
+            "com.transsion.dialer",
+            "com.sh.smart.caller",
+            "com.miui.phone",
+            "com.android.incallui",
+            "com.coloros.phone",
+            "com.oplus.dialer",
+            "com.huawei.contacts"
         )
     }
 
@@ -71,6 +80,13 @@ class UssdEngineStateMachine {
         return state != UssdEngineState.IDLE && state != UssdEngineState.FINISHED
     }
 
+    fun isPostSubmissionPhase(): Boolean {
+        return state == UssdEngineState.AWAITING_PIN ||
+            state == UssdEngineState.AWAITING_MANUAL ||
+            state == UssdEngineState.AWAITING_RESULT ||
+            (isActive() && currentIndex > 0)
+    }
+
     fun start(
         steps: List<Step>,
         txId: String? = null,
@@ -90,7 +106,26 @@ class UssdEngineStateMachine {
 
         val trimmedPrompt = screen.promptText.trim()
         if (trimmedPrompt.isBlank()) return Action.NoOp
-        if (!screen.hasInputBox && !screen.hasSendButton && !screen.hasOkButton) {
+
+        val classified = InputValidator.classifyUssdResponse(trimmedPrompt)
+        val isTerminalCandidate = !screen.hasInputBox && (
+            screen.hasOkButton ||
+                (
+                    (state == UssdEngineState.AWAITING_RESULT ||
+                        state == UssdEngineState.AWAITING_PIN ||
+                        state == UssdEngineState.AWAITING_MANUAL ||
+                        currentIndex >= sequence.size) &&
+                        (classified != TransactionStatus.UNKNOWN ||
+                            (!InputValidator.isTransientUssdPrompt(trimmedPrompt) && trimmedPrompt.length >= 12))
+                    )
+            )
+
+        if (!screen.hasInputBox && !screen.hasSendButton && !isTerminalCandidate) {
+            return Action.NoOp
+        }
+
+        // Ignore transient carrier progress screens (e.g. "USSD code running...") so we wait for real response
+        if (!screen.hasInputBox && InputValidator.isTransientUssdPrompt(trimmedPrompt)) {
             return Action.NoOp
         }
 
@@ -105,10 +140,9 @@ class UssdEngineStateMachine {
 
         // All steps finished, or network returned a terminal screen with no input box.
         if (currentIndex >= sequence.size || (!screen.hasInputBox && state == UssdEngineState.AWAITING_RESULT)) {
-            val status = InputValidator.classifyUssdResponse(trimmedPrompt)
             finishInternal()
             return Action.CompleteSession(
-                status = status,
+                status = classified,
                 finalResponse = trimmedPrompt,
                 clickOk = screen.hasOkButton
             )
@@ -134,10 +168,9 @@ class UssdEngineStateMachine {
         return when (step.type) {
             StepType.AUTO -> {
                 if (!screen.hasInputBox) {
-                    val status = InputValidator.classifyUssdResponse(trimmedPrompt)
                     finishInternal()
                     return Action.HandOffToUser(
-                        status = if (status == TransactionStatus.UNKNOWN) TransactionStatus.FAILED else status,
+                        status = if (classified == TransactionStatus.UNKNOWN) TransactionStatus.FAILED else classified,
                         reason = trimmedPrompt
                     )
                 }
@@ -163,7 +196,7 @@ class UssdEngineStateMachine {
                 if (!screen.hasInputBox) {
                     finishInternal()
                     return Action.HandOffToUser(
-                        status = TransactionStatus.UNKNOWN,
+                        status = classified,
                         reason = trimmedPrompt
                     )
                 }
@@ -181,7 +214,7 @@ class UssdEngineStateMachine {
                 if (!screen.hasInputBox) {
                     finishInternal()
                     return Action.HandOffToUser(
-                        status = TransactionStatus.UNKNOWN,
+                        status = classified,
                         reason = trimmedPrompt
                     )
                 }
@@ -216,12 +249,34 @@ class UssdEngineStateMachine {
         return null
     }
 
+    fun onUssdDialogClosedUnexpectedly(): Action {
+        if (!isActive()) return Action.NoOp
+        finishInternal()
+        return Action.HandOffToUser(
+            status = TransactionStatus.UNKNOWN,
+            reason = "USSD closed before showing a network confirmation. Verify provider SMS or MoMo balance before retrying."
+        )
+    }
+
+    fun resolveFromProviderNotification(
+        status: TransactionStatus,
+        responseText: String
+    ): Action {
+        if (!isActive()) return Action.NoOp
+        finishInternal()
+        return Action.CompleteSession(
+            status = status,
+            finalResponse = responseText,
+            clickOk = false
+        )
+    }
+
     fun onTimeout(): Action {
         if (!isActive()) return Action.NoOp
         finishInternal()
         return Action.HandOffToUser(
             status = TransactionStatus.UNKNOWN,
-            reason = "USSD step timed out. Check the phone screen before retrying."
+            reason = "USSD step timed out. Check the phone screen or MoMo SMS before retrying."
         )
     }
 

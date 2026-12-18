@@ -1,5 +1,7 @@
 package com.example.wapp.data.repository
 
+import com.example.wapp.ContactAutoCompleteAdapter
+import com.example.wapp.ReceiptGenerator
 import com.example.wapp.StepType
 import com.example.wapp.TransactionRecord
 import com.example.wapp.TransactionStatus
@@ -37,8 +39,16 @@ class TransactionRepository(
         val totalSuccessPesewas: Long
     )
 
+    sealed class DoubleTransferAssessment {
+        data object Clear : DoubleTransferAssessment()
+        data class BlockedUnresolved(val existing: TransactionRecord) : DoubleTransferAssessment()
+        data class WarnAlreadySucceeded(val existing: TransactionRecord) : DoubleTransferAssessment()
+    }
+
     companion object {
         const val DUPLICATE_WINDOW_MILLIS = 10 * 60 * 1000L
+        const val UNRESOLVED_BLOCK_WINDOW_MILLIS = 30 * 60 * 1000L
+        const val SUCCESS_WARNING_WINDOW_MILLIS = 15 * 60 * 1000L
         private const val DAY_MILLIS = 24L * 60L * 60L * 1000L
 
         fun startOfDayMillis(nowMillis: Long): Long {
@@ -171,10 +181,16 @@ class TransactionRepository(
         status: TransactionStatus,
         responseText: String? = null
     ) {
+        val extractedRef = if (!responseText.isNullOrBlank()) {
+            ReceiptGenerator.extractNetworkReference(responseText)
+        } else {
+            ""
+        }
         transactionDao.updateStatus(
             id = transactionId,
             status = status,
             responseText = responseText,
+            reference = extractedRef,
             updatedAt = System.currentTimeMillis()
         )
     }
@@ -190,10 +206,12 @@ class TransactionRepository(
         } else {
             "${existing.responseText}\n[$note]"
         }
+        val extractedRef = ReceiptGenerator.extractNetworkReference(combinedResponse, existing.reference)
         transactionDao.updateStatus(
             id = transactionId,
             status = newStatus,
             responseText = combinedResponse,
+            reference = extractedRef,
             updatedAt = System.currentTimeMillis()
         )
     }
@@ -235,6 +253,56 @@ class TransactionRepository(
     ): Boolean {
         val since = nowMillis - DUPLICATE_WINDOW_MILLIS
         return transactionDao.countRecentDuplicates(type, number, amountPesewas, since) > 0
+    }
+
+    /**
+     * Multi-layer double-transfer protection:
+     * 1. Blocks if an identical (normalized number + amount) transfer is still PENDING, PROCESSING,
+     *    or UNKNOWN (e.g. USSD went off before a confirmation arrived) within 30 minutes.
+     * 2. Strongly warns if an identical transfer already SUCCEEDED within 15 minutes.
+     * 3. Explicitly FAILED or CANCELLED attempts never block retries.
+     */
+    suspend fun assessDoubleTransferRisk(
+        type: String,
+        number: String,
+        amountPesewas: Long,
+        businessId: String = "local",
+        nowMillis: Long = System.currentTimeMillis()
+    ): DoubleTransferAssessment {
+        val targetPhone = ContactAutoCompleteAdapter.normalizeKey(number)
+        val candidates = transactionDao.getRecentNonFailedMatchingAmount(
+            amountPesewas = amountPesewas,
+            sinceMillis = nowMillis - UNRESOLVED_BLOCK_WINDOW_MILLIS
+        ).filter { entity ->
+            val sameWorkspace = entity.businessId == businessId ||
+                businessId == "local" ||
+                entity.businessId == "local"
+            val sameRecipient = if (targetPhone.isBlank() && entity.number.isBlank()) {
+                entity.type.equals(type, ignoreCase = true)
+            } else {
+                ContactAutoCompleteAdapter.normalizeKey(entity.number) == targetPhone
+            }
+            sameWorkspace && sameRecipient
+        }
+
+        val unresolved = candidates.firstOrNull {
+            it.status == TransactionStatus.PENDING ||
+                it.status == TransactionStatus.PROCESSING ||
+                it.status == TransactionStatus.UNKNOWN
+        }
+        if (unresolved != null) {
+            return DoubleTransferAssessment.BlockedUnresolved(unresolved.toRecord())
+        }
+
+        val recentSuccess = candidates.firstOrNull {
+            it.status == TransactionStatus.SUCCESS &&
+                (nowMillis - it.timestampMillis) <= SUCCESS_WARNING_WINDOW_MILLIS
+        }
+        if (recentSuccess != null) {
+            return DoubleTransferAssessment.WarnAlreadySucceeded(recentSuccess.toRecord())
+        }
+
+        return DoubleTransferAssessment.Clear
     }
 
     suspend fun markStaleInFlightTransactionsAsUnknown(): Int {

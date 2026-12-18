@@ -36,6 +36,7 @@
             android:id="@+id/contactPhoneEdit"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:digits="0123456789+"
             android:inputType="phone"
             android:maxLines="1"
             android:textColor="@color/wapp_text_primary" />

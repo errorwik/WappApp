@@ -47,6 +47,12 @@
     <string name="cancel">Cancel</string>
     <string name="duplicate_warning_title">Possible Duplicate Transaction</string>
     <string name="duplicate_warning_message">A %1$s transaction for %2$s of GHS %3$s was already started within the last 10 minutes. Continue anyway?</string>
+    <string name="double_transfer_blocked_title">Double Transfer Prevented</string>
+    <string name="double_transfer_blocked_message">A %1$s of GHS %2$s to %3$s (%4$s) is still %5$s.\n\nThe USSD prompt may have closed after submission while the transfer went through. Verify your provider SMS or MoMo balance, or mark it Failed in the receipt before retrying.</string>
+    <string name="double_transfer_success_title">Transfer Already Succeeded</string>
+    <string name="double_transfer_success_message">A %1$s of GHS %2$s to %3$s (%4$s) already completed successfully%5$s.\n\nAre you sure you want to send a second transfer?</string>
+    <string name="btn_open_receipt_verify">Open Receipt</string>
+    <string name="btn_send_again_anyway">Send Again</string>
     <string name="proceed_anyway">Proceed Anyway</string>
     <string name="session_active_error">A USSD session is already running. Finish, take over, or cancel it before starting another.</string>
     <string name="ported_note">Ported number flag noted (no workflow step change configured yet).</string>
