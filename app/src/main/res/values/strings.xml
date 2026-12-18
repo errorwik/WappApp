@@ -8,7 +8,7 @@
     <string name="label_amount">Amount (GHS)</string>
     <string name="hint_amount">e.g. 100 or 50.00</string>
     <string name="label_phone">Phone or Merchant No.</string>
-    <string name="hint_phone">0244123456 or +233244123456</string>
+    <string name="hint_phone">0244123456</string>
     <string name="label_sim_slot">SIM</string>
     <string name="sim_slot_1">SIM 1 (Slot 0)</string>
     <string name="sim_slot_2">SIM 2 (Slot 1)</string>
