@@ -103,12 +103,16 @@ object WappNotificationHelper {
         val formattedAmount = InputValidator.formatPesewas(amountPesewas)
         val title = "$type · ${status.name}"
         val body = buildString {
-            append("GHS ").append(formattedAmount)
-            if (number.isNotBlank()) {
-                append(" · ").append(number)
-            }
-            if (status == TransactionStatus.UNKNOWN) {
-                append(" (Verify status in History)")
+            val parts = mutableListOf<String>()
+            if (amountPesewas > 0L) parts.add("GHS $formattedAmount")
+            if (number.isNotBlank()) parts.add(number)
+            if (parts.isEmpty()) {
+                append(if (status == TransactionStatus.UNKNOWN) "Verify response in History" else "Completed")
+            } else {
+                append(parts.joinToString(" · "))
+                if (status == TransactionStatus.UNKNOWN) {
+                    append(" (Verify status in History)")
+                }
             }
         }
 

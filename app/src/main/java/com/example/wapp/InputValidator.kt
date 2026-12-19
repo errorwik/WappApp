@@ -101,6 +101,56 @@ object InputValidator {
         }
     }
 
+    private val STANDARD_TRANSACTION_TYPES = setOf(
+        "Cash In", "Cash Out", "Airtime", "Pay Merchant"
+    )
+
+    fun isStandardTransactionType(type: String): Boolean = type in STANDARD_TRANSACTION_TYPES
+
+    fun formatTransactionDescription(
+        type: String,
+        number: String,
+        amountPesewas: Long
+    ): String {
+        val cleanType = type.trim()
+        val cleanNumber = number.trim()
+        val formattedAmount = formatPesewas(amountPesewas)
+        return when (cleanType) {
+            "Cash In" -> "Cash In to $cleanNumber @ GHS $formattedAmount"
+            "Cash Out" -> "Cash Out from $cleanNumber @ GHS $formattedAmount"
+            "Airtime" -> "Airtime top-up for $cleanNumber @ GHS $formattedAmount"
+            "Pay Merchant" -> "Paid Merchant $cleanNumber @ GHS $formattedAmount"
+            else -> when {
+                cleanNumber.isNotEmpty() && amountPesewas > 0L ->
+                    "$cleanType with $cleanNumber @ GHS $formattedAmount"
+                cleanNumber.isNotEmpty() -> "$cleanType with $cleanNumber"
+                amountPesewas > 0L -> "$cleanType @ GHS $formattedAmount"
+                else -> cleanType
+            }
+        }
+    }
+
+    fun cleanLegacyDescription(
+        type: String,
+        number: String,
+        amountPesewas: Long,
+        rawDescription: String
+    ): String {
+        if (isStandardTransactionType(type.trim())) return rawDescription
+        if (rawDescription.isBlank()) return formatTransactionDescription(type, number, amountPesewas)
+        val hasBrokenEmptyJoin = rawDescription.contains(" with  @ GHS ", ignoreCase = true) ||
+            rawDescription.endsWith(" @ GHS 0.00", ignoreCase = true) ||
+            rawDescription.endsWith(" with ", ignoreCase = true) ||
+            rawDescription.trimEnd().endsWith(" with", ignoreCase = true)
+        return if (hasBrokenEmptyJoin) {
+            val cleanNumber = if (rawDescription.contains(" with  @ ", ignoreCase = true)) "" else number
+            val cleanAmount = if (amountPesewas <= 0L || rawDescription.endsWith(" @ GHS 0.00", ignoreCase = true)) 0L else amountPesewas
+            formatTransactionDescription(type, cleanNumber, cleanAmount)
+        } else {
+            rawDescription
+        }
+    }
+
     /**
      * Classifies a USSD network response message.
      * Note: Default MTN Ghana patterns — confirm exact texts on your test SIM/phone.

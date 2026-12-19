@@ -21,6 +21,7 @@ class UssdAccessibilityService : AccessibilityService() {
         private const val STEP_TIMEOUT_MS = 45_000L
         private const val PIN_TIMEOUT_MS = 120_000L
         private const val USSD_DISMISS_GRACE_MS = 5_000L
+        private const val DISMISS_VERIFY_DELAY_MS = 280L
         private const val CONTENT_EVENT_THROTTLE_MS = 120L
         private const val MAX_TREE_DEPTH = 16
         private const val MAX_NODES_VISITED = 250
@@ -155,7 +156,7 @@ class UssdAccessibilityService : AccessibilityService() {
                     } else if (meta != null) {
                         ProviderResponseMatcher.unregister(meta.transactionId)
                     }
-                    UssdEventBus.updateSession(stateMachine.snapshot(action.reason))
+                    UssdEventBus.updateSession(stateMachine.snapshot("Session ended"))
                     UssdEventBus.post(action.reason)
                     callback?.invoke(txId, action.status, action.reason)
                 }
@@ -332,9 +333,7 @@ class UssdAccessibilityService : AccessibilityService() {
 
             is UssdEngineStateMachine.Action.CompleteSession -> {
                 handleTerminalAction(action)
-                if (action.clickOk) {
-                    okBtn?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                }
+                dismissUssdDialog(okBtn, screen.promptText, allowBackFallback = action.clickOk || !screen.hasInputBox)
             }
 
             is UssdEngineStateMachine.Action.HandOffToUser -> {
@@ -509,6 +508,56 @@ class UssdAccessibilityService : AccessibilityService() {
         }
     }
 
+    private var dismissVerifyRunnable: Runnable? = null
+
+    private fun dismissUssdDialog(
+        okBtn: AccessibilityNodeInfo?,
+        terminalPrompt: String,
+        allowBackFallback: Boolean
+    ) {
+        dismissVerifyRunnable?.let { mainHandler.removeCallbacks(it) }
+        dismissVerifyRunnable = null
+
+        val clicked = clickNodeOrClickableParent(okBtn)
+        if (!clicked && allowBackFallback) {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        }
+
+        val normalizedTerminal = terminalPrompt.trim()
+        val verify = Runnable {
+            dismissVerifyRunnable = null
+            if (stateMachine.isActive()) return@Runnable
+            val lingeringRoot = findActiveUssdRoot() ?: return@Runnable
+            if (findNodesByClassSuffix(lingeringRoot, "EditText").isNotEmpty()) return@Runnable
+            val currentText = collectDialogText(lingeringRoot).trim()
+            if (normalizedTerminal.isNotEmpty() && currentText == normalizedTerminal) {
+                val retryOk = findActionButton(
+                    lingeringRoot,
+                    listOf("OK", "Ok", "Close", "Dismiss", "Done", "Got it", "Confirm"),
+                    allowAnyDialogButton = true
+                )
+                if (!clickNodeOrClickableParent(retryOk) && allowBackFallback) {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                }
+            }
+        }
+        dismissVerifyRunnable = verify
+        mainHandler.postDelayed(verify, DISMISS_VERIFY_DELAY_MS)
+    }
+
+    private fun clickNodeOrClickableParent(node: AccessibilityNodeInfo?): Boolean {
+        var current = node
+        var steps = 0
+        while (current != null && steps < 4) {
+            if (current.isClickable && current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                return true
+            }
+            current = current.parent
+            steps++
+        }
+        return node?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    }
+
     private fun findActionButton(
         node: AccessibilityNodeInfo,
         labels: List<String>,
@@ -517,7 +566,8 @@ class UssdAccessibilityService : AccessibilityService() {
         val buttons = findNodesByClassSuffix(node, "Button")
         for (label in labels) {
             val match = buttons.firstOrNull {
-                it.text?.toString()?.trim()?.equals(label, ignoreCase = true) == true
+                it.text?.toString()?.trim()?.equals(label, ignoreCase = true) == true ||
+                    it.contentDescription?.toString()?.trim()?.equals(label, ignoreCase = true) == true
             }
             if (match != null) return match
         }
@@ -530,5 +580,11 @@ class UssdAccessibilityService : AccessibilityService() {
             } ?: buttons.firstOrNull()
         }
         return null
+    }
+
+    override fun onDestroy() {
+        dismissVerifyRunnable?.let { mainHandler.removeCallbacks(it) }
+        dismissVerifyRunnable = null
+        super.onDestroy()
     }
 }

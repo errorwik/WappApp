@@ -127,10 +127,21 @@ class TransactionDetailActivity : AppCompatActivity() {
             ContextCompat.getColor(this, statusBgColor)
         )
 
-        binding.detailAmountText.text = "GHS ${InputValidator.formatPesewas(record.amountPesewas)}"
+        val isStandard = InputValidator.isStandardTransactionType(record.type.trim())
+        if (isStandard || record.amountPesewas > 0L) {
+            binding.detailAmountText.text = "GHS ${InputValidator.formatPesewas(record.amountPesewas)}"
+            binding.detailAmountText.visibility = View.VISIBLE
+        } else {
+            binding.detailAmountText.visibility = View.GONE
+        }
         binding.detailBusinessText.text = "${getString(R.string.label_receipt_business)}: ${activeBusinessName()}"
         binding.detailReceiptIdText.text = "${getString(R.string.label_receipt_id)}: ${ReceiptGenerator.shortReceiptId(record.id)}"
-        binding.detailNumberText.text = "${getString(R.string.label_receipt_number)}: ${record.phone.ifBlank { "-" }}"
+        if (isStandard || record.phone.isNotBlank()) {
+            binding.detailNumberText.text = "${getString(R.string.label_receipt_number)}: ${record.phone.ifBlank { "-" }}"
+            binding.detailNumberText.visibility = View.VISIBLE
+        } else {
+            binding.detailNumberText.visibility = View.GONE
+        }
         binding.detailSimText.text = "${getString(R.string.label_receipt_sim)}: SIM ${record.simSlot + 1} · ${record.network.ifBlank { "MTN Ghana" }}"
         binding.detailDateText.text = "${getString(R.string.label_receipt_date)}: ${ReceiptGenerator.formatTimestamp(record.timestampMillis)}"
         binding.detailOperatorText.text = "${getString(R.string.label_receipt_operator)}: ${resolveOperatorLabel(record)}"

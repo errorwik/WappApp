@@ -316,7 +316,12 @@ class TransactionHistoryActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: TxViewHolder, position: Int) {
             val item = items[position]
-            holder.description.text = item.description
+            holder.description.text = InputValidator.cleanLegacyDescription(
+                type = item.type,
+                number = item.phone,
+                amountPesewas = item.amountPesewas,
+                rawDescription = item.description
+            )
             holder.status.text = item.status.name
             holder.timestamp.text = "${dateFormat.format(Date(item.timestampMillis))} · SIM ${item.simSlot + 1}"
 

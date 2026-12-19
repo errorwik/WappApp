@@ -440,8 +440,12 @@ class MainActivity : AppCompatActivity() {
                             }
                         }
                         UssdEngineState.FINISHED -> {
-                            binding.ussdStatusText.visibility = View.VISIBLE
-                            binding.ussdStatusText.text = snapshot.message
+                            val showStatus = snapshot.message.isNotBlank() &&
+                                snapshot.message != binding.ussdResponseText.text?.toString()
+                            binding.ussdStatusText.visibility = if (showStatus) View.VISIBLE else View.GONE
+                            if (showStatus) {
+                                binding.ussdStatusText.text = snapshot.message
+                            }
                             binding.ussdCancelButton.visibility = View.GONE
                             binding.ussdOkButton.visibility = View.VISIBLE
                             hideNotesOverlayForSheet()
@@ -994,14 +998,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val formattedAmount = InputValidator.formatPesewas(amountPesewas)
-        val description = when (type) {
-            "Cash In" -> "Cash In to $number @ GHS $formattedAmount"
-            "Cash Out" -> "Cash Out from $number @ GHS $formattedAmount"
-            "Airtime" -> "Airtime top-up for $number @ GHS $formattedAmount"
-            "Pay Merchant" -> "Paid Merchant $number @ GHS $formattedAmount"
-            else -> "$type with $number @ GHS $formattedAmount"
-        }
+        val description = InputValidator.formatTransactionDescription(type, number, amountPesewas)
 
         val session = app.container.sessionPrefs.getCachedSession()
         val networkLabel = SimSlotHelper.resolveNetworkLabel(this, simSlot)
@@ -1177,7 +1174,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
         } else {
-            InputValidator.parsePesewas(binding.amountEdit.text?.toString().orEmpty()) ?: 0L
+            0L
         }
 
         val phone = if (needsPhone) {
@@ -1186,7 +1183,7 @@ class MainActivity : AppCompatActivity() {
                 return
             }
         } else {
-            binding.phoneEdit.text?.toString()?.trim().orEmpty()
+            ""
         }
 
         val ussdAmount = if (amountPesewas > 0) {
@@ -1205,7 +1202,9 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this@MainActivity, parsed.message, Toast.LENGTH_LONG).show()
             }
             is UssdStepsParser.ParseResult.Success -> {
-                recordInputtedNumberIfValid(phone, selected.name)
+                if (phone.isNotBlank()) {
+                    recordInputtedNumberIfValid(phone, selected.name)
+                }
                 val sim = selected.sim
                 checkLimitAndProceed(amountPesewas, "Custom") {
                     checkDuplicateAndConfirm(
