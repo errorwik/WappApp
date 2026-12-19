@@ -113,10 +113,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/wapp_surface"
+        android:elevation="4dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="@dimen/wapp_spacing_sm"
-        android:paddingVertical="8dp">
+        android:paddingVertical="10dp">
 
         <ImageButton
             android:id="@+id/attachReceiptButton"

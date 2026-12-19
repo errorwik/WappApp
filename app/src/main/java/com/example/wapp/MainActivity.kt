@@ -185,9 +185,14 @@ class MainActivity : AppCompatActivity() {
     private fun refreshWorkspaceHeader() {
         val session = app.container.sessionPrefs.getCachedSession()
         if (session != null) {
-            binding.topAppBar.subtitle = "${session.businessName} · ${session.role.name}"
+            binding.headerWorkspaceName.text = session.businessName
+            binding.headerRoleBadge.text = session.role.name
+            binding.headerRoleBadge.visibility = View.VISIBLE
+            binding.topAppBar.subtitle = getString(R.string.home_brand_tagline)
         } else {
-            binding.topAppBar.subtitle = null
+            binding.headerWorkspaceName.text = getString(R.string.home_workspace_local)
+            binding.headerRoleBadge.visibility = View.GONE
+            binding.topAppBar.subtitle = getString(R.string.home_brand_tagline)
         }
     }
 
@@ -355,6 +360,14 @@ class MainActivity : AppCompatActivity() {
                         } else {
                             getString(R.string.menu_messages)
                         }
+                        if (total > 0) {
+                            binding.headerMessagesBadge.text = getString(R.string.home_messages_badge_count, total)
+                            binding.headerMessagesBadge.visibility = View.VISIBLE
+                            binding.headerPinSafeBadge.visibility = View.GONE
+                        } else {
+                            binding.headerMessagesBadge.visibility = View.GONE
+                            binding.headerPinSafeBadge.visibility = View.VISIBLE
+                        }
                     }
             }
         }
@@ -506,6 +519,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTopAppBarMenu() {
+        com.example.wapp.ui.ToolbarMenuHelper.styleToolbarMenu(this, binding.topAppBar)
+        binding.headerWorkspacePill.setOnClickListener {
+            startActivity(Intent(this, ProfileActivity::class.java))
+        }
+        binding.headerMessagesBadge.setOnClickListener {
+            startActivity(Intent(this, MessagesActivity::class.java))
+        }
         binding.topAppBar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
                 R.id.action_messages -> {

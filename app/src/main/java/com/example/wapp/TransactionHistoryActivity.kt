@@ -95,6 +95,7 @@ class TransactionHistoryActivity : AppCompatActivity() {
         }
 
         binding.topAppBar.setNavigationOnClickListener { finish() }
+        com.example.wapp.ui.ToolbarMenuHelper.styleToolbarMenu(this, binding.topAppBar)
         updateMenuVisibilityForRole()
         binding.topAppBar.setOnMenuItemClickListener { item ->
             when (item.itemId) {

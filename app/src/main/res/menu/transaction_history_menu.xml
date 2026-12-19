@@ -1,16 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
-    <item
-        android:id="@+id/action_export_csv"
-        android:title="@string/menu_export_csv"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_open_reports"
-        android:title="@string/menu_reports"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_clear_history"
-        android:title="@string/menu_clear_history"
-        app:showAsAction="never" />
+    <group android:id="@+id/group_history_tools">
+        <item
+            android:id="@+id/action_export_csv"
+            android:icon="@drawable/ic_download"
+            android:orderInCategory="1"
+            android:title="@string/menu_export_csv"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_open_reports"
+            android:icon="@drawable/ic_analytics"
+            android:orderInCategory="2"
+            android:title="@string/menu_reports"
+            app:showAsAction="never" />
+    </group>
+    <group android:id="@+id/group_history_danger">
+        <item
+            android:id="@+id/action_clear_history"
+            android:icon="@drawable/ic_delete"
+            android:orderInCategory="10"
+            android:title="@string/menu_clear_history"
+            app:showAsAction="never" />
+    </group>
 </menu>

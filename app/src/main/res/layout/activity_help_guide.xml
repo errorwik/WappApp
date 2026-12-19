@@ -80,6 +80,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_md"
                 android:background="@drawable/card_large_surface_bg"
+                android:elevation="1dp"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_md">
 
@@ -103,8 +104,9 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/card_large_surface_bg"
+                android:elevation="1dp"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_md">
 
@@ -128,8 +130,9 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/card_large_surface_bg"
+                android:elevation="1dp"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_md">
 
@@ -153,8 +156,9 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:layout_marginTop="12dp"
                 android:background="@drawable/card_large_surface_bg"
+                android:elevation="1dp"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_md">
 

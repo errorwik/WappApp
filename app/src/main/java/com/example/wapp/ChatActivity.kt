@@ -80,6 +80,7 @@ class ChatActivity : AppCompatActivity() {
 
         binding.topAppBar.setNavigationOnClickListener { finish() }
         binding.topAppBar.inflateMenu(R.menu.menu_chat)
+        com.example.wapp.ui.ToolbarMenuHelper.styleToolbarMenu(this, binding.topAppBar)
         binding.topAppBar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.action_clear_notes -> {

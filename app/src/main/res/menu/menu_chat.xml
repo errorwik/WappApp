@@ -3,16 +3,22 @@
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
         android:id="@+id/action_clear_notes"
+        android:icon="@drawable/ic_delete"
+        android:orderInCategory="1"
         android:title="@string/btn_clear_self_notes"
         android:visible="false"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_block_agent"
+        android:icon="@drawable/ic_block"
+        android:orderInCategory="2"
         android:title="@string/btn_block_agent"
         android:visible="false"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_unblock_agent"
+        android:icon="@drawable/ic_check"
+        android:orderInCategory="3"
         android:title="@string/btn_unblock_agent"
         android:visible="false"
         app:showAsAction="never" />

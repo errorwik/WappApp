@@ -4,39 +4,64 @@
     <item
         android:id="@+id/action_messages"
         android:icon="@drawable/ic_chat"
+        android:orderInCategory="1"
         android:title="@string/menu_messages"
         app:showAsAction="ifRoom" />
     <item
         android:id="@+id/action_history"
         android:icon="@drawable/ic_history"
+        android:orderInCategory="2"
         android:title="@string/menu_history"
         app:showAsAction="ifRoom" />
-    <item
-        android:id="@+id/action_reports"
-        android:title="@string/menu_reports"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_sync_backup"
-        android:title="@string/menu_sync_backup"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_contacts"
-        android:title="@string/menu_contacts"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_account"
-        android:title="@string/menu_account"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_lock_app"
-        android:title="@string/menu_lock_app"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_settings"
-        android:title="@string/menu_settings"
-        app:showAsAction="never" />
-    <item
-        android:id="@+id/action_help_guide"
-        android:title="@string/menu_help_guide"
-        app:showAsAction="never" />
+
+    <group android:id="@+id/group_operations">
+        <item
+            android:id="@+id/action_reports"
+            android:icon="@drawable/ic_analytics"
+            android:orderInCategory="10"
+            android:title="@string/menu_reports"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_contacts"
+            android:icon="@drawable/ic_contacts"
+            android:orderInCategory="11"
+            android:title="@string/menu_contacts"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_sync_backup"
+            android:icon="@drawable/ic_cloud_sync"
+            android:orderInCategory="12"
+            android:title="@string/menu_sync_backup"
+            app:showAsAction="never" />
+    </group>
+
+    <group android:id="@+id/group_account_security">
+        <item
+            android:id="@+id/action_account"
+            android:icon="@drawable/ic_person"
+            android:orderInCategory="20"
+            android:title="@string/menu_account"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_lock_app"
+            android:icon="@drawable/ic_lock_shield"
+            android:orderInCategory="21"
+            android:title="@string/menu_lock_app"
+            app:showAsAction="never" />
+        <item
+            android:id="@+id/action_settings"
+            android:icon="@drawable/ic_settings"
+            android:orderInCategory="22"
+            android:title="@string/menu_settings"
+            app:showAsAction="never" />
+    </group>
+
+    <group android:id="@+id/group_support">
+        <item
+            android:id="@+id/action_help_guide"
+            android:icon="@drawable/ic_help_outline"
+            android:orderInCategory="30"
+            android:title="@string/menu_help_guide"
+            app:showAsAction="never" />
+    </group>
 </menu>

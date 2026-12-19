@@ -20,10 +20,12 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/bg_header_surface"
+        android:elevation="1dp"
         android:orientation="vertical"
         android:paddingHorizontal="@dimen/wapp_spacing_md"
-        android:paddingTop="@dimen/wapp_spacing_xs"
-        android:paddingBottom="@dimen/wapp_spacing_xs">
+        android:paddingTop="10dp"
+        android:paddingBottom="10dp">
 
         <androidx.appcompat.widget.SearchView
             android:id="@+id/searchView"

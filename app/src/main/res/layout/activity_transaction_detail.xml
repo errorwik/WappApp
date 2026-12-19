@@ -33,6 +33,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/card_large_surface_bg"
+                android:elevation="1dp"
                 android:orientation="vertical"
                 android:padding="@dimen/wapp_spacing_lg">
 
@@ -42,6 +43,21 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/bg_icon_badge_amber">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_receipt"
+                            app:tint="@color/wapp_amber_dark" />
+                    </FrameLayout>
+
                     <TextView
                         android:id="@+id/detailTypeText"
                         android:layout_width="0dp"
@@ -49,7 +65,7 @@
                         android:layout_weight="1"
                         android:fontFamily="@font/plus_jakarta_sans"
                         android:textColor="@color/wapp_text_primary"
-                        android:textSize="18sp"
+                        android:textSize="17sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -233,7 +249,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/wapp_spacing_xs"
-                android:background="@drawable/saved_ussd_item_bg"
+                android:background="@drawable/card_large_surface_bg"
+                android:elevation="1dp"
                 android:lineSpacingExtra="3dp"
                 android:padding="@dimen/wapp_spacing_md"
                 android:textColor="@color/wapp_text_secondary"

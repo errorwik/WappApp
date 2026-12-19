@@ -4,10 +4,10 @@
     android:id="@+id/custom_ussd_picker_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/wapp_surface"
+    android:background="@drawable/bg_bottom_sheet"
     android:orientation="vertical"
     android:paddingHorizontal="@dimen/wapp_spacing_md"
-    android:paddingTop="@dimen/wapp_spacing_sm"
+    android:paddingTop="12dp"
     android:paddingBottom="@dimen/wapp_spacing_md">
 
     <!-- Drag Handle -->

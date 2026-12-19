@@ -8,14 +8,176 @@
     android:fitsSystemWindows="true"
     android:orientation="vertical">
 
-    <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/topAppBar"
-        style="@style/Widget.Wapp.Toolbar"
+    <!-- Unified Elevated Home Header Band -->
+    <LinearLayout
+        android:id="@+id/home_header_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        app:menu="@menu/menu_top_app_bar"
-        app:title="@string/main_toolbar_title"
-        app:titleCentered="false" />
+        android:background="@drawable/bg_header_home"
+        android:elevation="2dp"
+        android:orientation="vertical">
+
+        <!-- Brand Mark + Toolbar Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="60dp"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/wapp_spacing_md"
+            android:paddingEnd="4dp">
+
+            <FrameLayout
+                android:id="@+id/home_brand_mark"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="10dp"
+                android:background="@drawable/bg_brand_mark"
+                android:contentDescription="@string/content_desc_brand_mark">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:includeFontPadding="false"
+                    android:text="W"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <com.google.android.material.appbar.MaterialToolbar
+                android:id="@+id/topAppBar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:background="@android:color/transparent"
+                android:minHeight="56dp"
+                app:contentInsetStart="0dp"
+                app:contentInsetStartWithNavigation="0dp"
+                app:menu="@menu/menu_top_app_bar"
+                app:popupTheme="@style/ThemeOverlay.Wapp.PopupMenu"
+                app:subtitle="@string/home_brand_tagline"
+                app:subtitleTextAppearance="@style/TextAppearance.Wapp.ToolbarSubtitle"
+                app:subtitleTextColor="@color/wapp_text_secondary"
+                app:title="@string/main_toolbar_title"
+                app:titleCentered="false"
+                app:titleMarginStart="0dp"
+                app:titleTextAppearance="@style/TextAppearance.Wapp.ToolbarTitle"
+                app:titleTextColor="@color/wapp_text_primary" />
+        </LinearLayout>
+
+        <!-- Styled Workspace & Security Status Strip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/wapp_spacing_md"
+            android:paddingTop="2dp"
+            android:paddingBottom="12dp">
+
+            <LinearLayout
+                android:id="@+id/headerWorkspacePill"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="@dimen/wapp_spacing_sm"
+                android:layout_weight="1"
+                android:background="@drawable/bg_workspace_pill"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackgroundBorderless"
+                android:gravity="center_vertical"
+                android:minHeight="36dp"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="8dp">
+
+                <View
+                    android:id="@+id/headerStatusDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:layout_marginEnd="7dp"
+                    android:background="@drawable/bg_online_dot" />
+
+                <TextView
+                    android:id="@+id/headerWorkspaceName"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:maxLines="1"
+                    android:text="@string/home_workspace_local"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/headerRoleBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/bg_role_pill_amber"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/headerPinSafeBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_role_pill_amber"
+                android:gravity="center_vertical"
+                android:minHeight="32dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp">
+
+                <ImageView
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:layout_marginEnd="4dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_lock_shield"
+                    app:tint="@color/wapp_amber_dark" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:text="@string/home_pin_safe_badge"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/headerMessagesBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_unread_badge"
+                android:clickable="true"
+                android:contentDescription="@string/content_desc_messages"
+                android:focusable="true"
+                android:fontFamily="@font/plus_jakarta_sans"
+                android:gravity="center"
+                android:minHeight="32dp"
+                android:minWidth="32dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:textColor="@color/white"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
 
     <FrameLayout
         android:layout_width="match_parent"
@@ -34,7 +196,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingHorizontal="@dimen/wapp_spacing_md"
-                android:paddingTop="@dimen/wapp_spacing_xs"
+                android:paddingTop="14dp"
                 android:paddingBottom="@dimen/wapp_spacing_md">
 
                 <!-- Elevated Transaction Entry Card -->
@@ -42,18 +204,41 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:background="@drawable/card_large_surface_bg"
+                    android:elevation="1dp"
                     android:orientation="vertical"
                     android:padding="@dimen/wapp_spacing_md">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <!-- Section Header with Icon Badge -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/wapp_spacing_sm"
-                        android:letterSpacing="0.03"
-                        android:text="@string/section_transfer_details"
-                        android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
-                        android:textColor="@color/wapp_text_secondary"
-                        android:textSize="13sp" />
+                        android:layout_marginBottom="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_marginEnd="10dp"
+                            android:background="@drawable/bg_icon_badge_amber">
+
+                            <ImageView
+                                android:layout_width="17dp"
+                                android:layout_height="17dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/content_desc_section_transfer"
+                                android:src="@drawable/ic_send_money"
+                                app:tint="@color/wapp_amber_dark" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/section_transfer_details"
+                            android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
+                            android:textColor="@color/wapp_text_primary"
+                            android:textSize="15sp" />
+                    </LinearLayout>
 
                     <!-- Amount -->
                     <com.google.android.material.textfield.TextInputLayout
@@ -63,7 +248,8 @@
                         android:layout_height="wrap_content"
                         android:hint="@string/label_amount"
                         app:placeholderText="@string/hint_amount"
-                        app:prefixText="GHS ">
+                        app:prefixText="GHS "
+                        app:prefixTextColor="@color/wapp_text_secondary">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/amount_edit"
@@ -73,7 +259,7 @@
                             android:inputType="numberDecimal"
                             android:maxLines="1"
                             android:textColor="@color/wapp_text_primary"
-                            android:textSize="20sp"
+                            android:textSize="22sp"
                             android:textStyle="bold" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -83,7 +269,7 @@
                         style="@style/Widget.Wapp.TextInputLayout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:layout_marginTop="12dp"
                         android:hint="@string/label_phone"
                         app:helperText="@string/helper_recent_numbers"
                         app:helperTextTextColor="@color/wapp_text_secondary"
@@ -110,7 +296,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
@@ -139,19 +325,27 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:layout_marginTop="12dp"
                         android:background="@color/wapp_divider" />
 
                     <!-- SIM Slot Selector -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:layout_marginTop="12dp"
                         android:background="@drawable/tonal_strip_bg"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="2dp">
+
+                        <ImageView
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_marginEnd="6dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_sim_card"
+                            app:tint="@color/wapp_text_secondary" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -197,6 +391,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -227,20 +422,43 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/wapp_spacing_md"
+                    android:layout_marginTop="14dp"
                     android:background="@drawable/card_large_surface_bg"
+                    android:elevation="1dp"
                     android:orientation="vertical"
                     android:padding="@dimen/wapp_spacing_md">
 
-                    <TextView
-                        android:layout_width="wrap_content"
+                    <!-- Section Header with Icon Badge -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="@dimen/wapp_spacing_sm"
-                        android:letterSpacing="0.03"
-                        android:text="@string/section_quick_actions"
-                        android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
-                        android:textColor="@color/wapp_text_secondary"
-                        android:textSize="13sp" />
+                        android:layout_marginBottom="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
+                            android:layout_marginEnd="10dp"
+                            android:background="@drawable/bg_icon_badge_blue">
+
+                            <ImageView
+                                android:layout_width="17dp"
+                                android:layout_height="17dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="@string/content_desc_section_actions"
+                                android:src="@drawable/ic_bolt"
+                                app:tint="@color/wapp_blue_accent" />
+                        </FrameLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/section_quick_actions"
+                            android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
+                            android:textColor="@color/wapp_text_primary"
+                            android:textSize="15sp" />
+                    </LinearLayout>
 
                     <!-- Primary & Secondary Transaction Row -->
                     <LinearLayout
@@ -280,7 +498,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/wapp_spacing_sm"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
@@ -312,13 +530,20 @@
                             app:iconPadding="6dp" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="10dp"
+                        android:background="@color/wapp_divider" />
+
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/custom_ussd_button"
                         style="@style/Widget.Wapp.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/wapp_spacing_sm"
                         android:text="@string/action_custom_ussd"
+                        app:backgroundTint="@color/wapp_surface_variant"
                         app:icon="@drawable/ic_dialpad"
                         app:iconGravity="textStart" />
 
@@ -327,7 +552,7 @@
                         style="@style/Widget.Wapp.Button.Text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/wapp_spacing_xs"
+                        android:layout_marginTop="2dp"
                         android:text="@string/action_create_custom"
                         app:icon="@drawable/ic_tune"
                         app:iconGravity="textStart" />
@@ -335,7 +560,7 @@
 
                 <Space
                     android:layout_width="match_parent"
-                    android:layout_height="88dp" />
+                    android:layout_height="104dp" />
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
@@ -422,6 +647,7 @@
             android:textColor="@color/wapp_text_primary"
             android:textStyle="bold"
             app:backgroundTint="@color/wapp_amber"
+            app:elevation="4dp"
             app:icon="@drawable/ic_bookmark"
             app:iconTint="@color/wapp_text_primary" />
     </FrameLayout>

@@ -505,4 +505,14 @@
     <string name="notif_new_message_body">New private message in Wapp</string>
     <string name="notif_agent_request_title">New Wapp Agent Request</string>
     <string name="notif_agent_request_body">%1$s wants to connect with you on Wapp Messages.</string>
+
+    <!-- UI Enhancement: Home Header & Sub-Menus -->
+    <string name="content_desc_more_options">More options</string>
+    <string name="home_brand_tagline">MoMo Agent Console</string>
+    <string name="home_workspace_local">Local Mode</string>
+    <string name="home_messages_badge_count">%1$d</string>
+    <string name="home_pin_safe_badge">PIN-safe</string>
+    <string name="content_desc_brand_mark">Wapp brand emblem</string>
+    <string name="content_desc_section_transfer">Transfer details</string>
+    <string name="content_desc_section_actions">Quick actions</string>
 </resources>
