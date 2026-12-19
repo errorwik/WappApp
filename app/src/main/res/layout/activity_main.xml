@@ -328,7 +328,7 @@
                         android:layout_marginTop="12dp"
                         android:background="@color/wapp_divider" />
 
-                    <!-- SIM Slot Selector -->
+                    <!-- SIM Slot Selector (hidden on home screen; uses default SIM from Settings) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -337,7 +337,8 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingHorizontal="12dp"
-                        android:paddingVertical="2dp">
+                        android:paddingVertical="2dp"
+                        android:visibility="gone">
 
                         <ImageView
                             android:layout_width="16dp"
