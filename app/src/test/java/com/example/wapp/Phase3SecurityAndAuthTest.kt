@@ -332,11 +332,89 @@ class Phase3SecurityAndAuthTest {
         assertTrue(managerAfterKill.evaluateTimeoutOnActivityResume(isExemptScreen = false))
     }
 
+    @Test
+    fun `app lock enforces escalating cooldown after 5 failed attempts and persists across restart`() {
+        val storage = InMemoryLockStorage()
+        var nowWallMs = 1_750_000_000_000L
+        val manager = AppLockManager(
+            storage = storage,
+            ussdSessionActiveProvider = { false },
+            wallClockProvider = { nowWallMs }
+        )
+        manager.configurePasscode("2580", enableLock = true, enableBiometric = false, timeoutMinutes = 5)
+        manager.lockNow(null)
+
+        // First 4 failed attempts keep decrementing remaining attempts without lockout
+        repeat(4) { attempt ->
+            assertFalse(manager.unlockWithPasscode("0000"))
+            assertFalse(manager.isInLockout())
+            assertEquals(AppLockManager.MAX_FAILED_ATTEMPTS - (attempt + 1), manager.remainingAttemptsBeforeLockout())
+        }
+
+        // 5th failed attempt triggers 30s cooldown
+        assertFalse(manager.unlockWithPasscode("0000"))
+        assertTrue(manager.isInLockout())
+        assertEquals(30L, manager.remainingLockoutSeconds())
+
+        // Even the valid passcode is rejected while locked out
+        assertFalse(manager.unlockWithPasscode("2580"))
+        assertTrue(manager.isLocked.value)
+
+        // Lockout survives creating a brand new AppLockManager instance (simulated app kill/restart)
+        val restarted = AppLockManager(
+            storage = storage,
+            ussdSessionActiveProvider = { false },
+            wallClockProvider = { nowWallMs }
+        )
+        assertTrue(restarted.isInLockout())
+        assertEquals(30L, restarted.remainingLockoutSeconds())
+
+        // After 30s, next wrong attempt escalates cooldown to 60s
+        nowWallMs += 30_000L
+        assertFalse(restarted.isInLockout())
+        assertFalse(restarted.unlockWithPasscode("1111"))
+        assertTrue(restarted.isInLockout())
+        assertEquals(60L, restarted.remainingLockoutSeconds())
+
+        // After 60s, valid passcode unlocks and clears failed-attempt counter
+        nowWallMs += 60_000L
+        assertTrue(restarted.unlockWithPasscode("2580"))
+        assertFalse(restarted.isLocked.value)
+        assertEquals(0, restarted.getFailedAttempts())
+        assertFalse(restarted.isInLockout())
+    }
+
+    @Test
+    fun `lock activity disables unlock button and shows cooldown message after 5 wrong passcodes`() {
+        app.container.appLockManager.configurePasscode(
+            newPasscode = "1357",
+            enableLock = true,
+            enableBiometric = false,
+            timeoutMinutes = 5
+        )
+        app.container.appLockManager.lockNow(null)
+
+        val lockActivity = Robolectric.buildActivity(LockActivity::class.java).setup().get()
+        val passcodeEdit = lockActivity.findViewById<EditText>(R.id.passcode_edit)
+        val unlockBtn = lockActivity.findViewById<Button>(R.id.unlock_button)
+
+        repeat(AppLockManager.MAX_FAILED_ATTEMPTS) {
+            passcodeEdit.setText("9999")
+            unlockBtn.performClick()
+        }
+
+        assertTrue(app.container.appLockManager.isInLockout())
+        assertFalse(unlockBtn.isEnabled)
+        assertFalse(passcodeEdit.isEnabled)
+    }
+
     private class InMemoryLockStorage : LockStorage {
         private var passcode: PasscodeHasher.HashedPasscode? = null
         private var lockEnabled = false
         private var biometricEnabled = false
         private var timeoutMinutes = 5
+        private var failedAttempts = 0
+        private var lockoutUntilMs = 0L
 
         override fun getStoredPasscode(): PasscodeHasher.HashedPasscode? = passcode
         override fun savePasscode(hashed: PasscodeHasher.HashedPasscode) {
@@ -347,6 +425,8 @@ class Phase3SecurityAndAuthTest {
             passcode = null
             lockEnabled = false
             biometricEnabled = false
+            failedAttempts = 0
+            lockoutUntilMs = 0L
         }
 
         override fun isAppLockEnabled(): Boolean = lockEnabled && passcode != null
@@ -362,6 +442,21 @@ class Phase3SecurityAndAuthTest {
         override fun getTimeoutMinutes(): Int = timeoutMinutes
         override fun setTimeoutMinutes(minutes: Int) {
             timeoutMinutes = minutes
+        }
+
+        override fun getFailedAttempts(): Int = failedAttempts
+        override fun setFailedAttempts(count: Int) {
+            failedAttempts = count.coerceAtLeast(0)
+        }
+
+        override fun getLockoutUntilEpochMillis(): Long = lockoutUntilMs
+        override fun setLockoutUntilEpochMillis(epochMillis: Long) {
+            lockoutUntilMs = epochMillis.coerceAtLeast(0L)
+        }
+
+        override fun clearLockoutState() {
+            failedAttempts = 0
+            lockoutUntilMs = 0L
         }
     }
 }

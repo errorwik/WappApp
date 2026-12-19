@@ -2,8 +2,9 @@ package com.example.wapp
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,18 @@ class LockActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityLockBinding
     private lateinit var app: WappApplication
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val lockoutTicker = object : Runnable {
+        override fun run() {
+            val remaining = app.container.appLockManager.remainingLockoutSeconds()
+            if (remaining > 0L) {
+                renderLockoutState(remaining)
+                uiHandler.postDelayed(this, 1_000L)
+            } else {
+                clearLockoutState()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -56,16 +69,79 @@ class LockActivity : AppCompatActivity() {
         } else {
             binding.biometricButton.visibility = View.GONE
         }
+
+        syncLockoutUi()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncLockoutUi()
+    }
+
+    override fun onDestroy() {
+        uiHandler.removeCallbacks(lockoutTicker)
+        super.onDestroy()
+    }
+
+    private fun syncLockoutUi() {
+        uiHandler.removeCallbacks(lockoutTicker)
+        val remaining = app.container.appLockManager.remainingLockoutSeconds()
+        if (remaining > 0L) {
+            renderLockoutState(remaining)
+            uiHandler.postDelayed(lockoutTicker, 1_000L)
+        } else {
+            clearLockoutState()
+        }
+    }
+
+    private fun renderLockoutState(remainingSeconds: Long) {
+        binding.unlockButton.isEnabled = false
+        binding.passcodeEdit.isEnabled = false
+        val formatted = formatCooldown(remainingSeconds)
+        binding.passcodeInputLayout.error = getString(R.string.error_passcode_locked_out, formatted)
+    }
+
+    private fun clearLockoutState() {
+        binding.unlockButton.isEnabled = true
+        binding.passcodeEdit.isEnabled = true
+        if (binding.passcodeInputLayout.error?.toString()?.startsWith("Too many attempts") == true) {
+            binding.passcodeInputLayout.error = null
+        }
+    }
+
+    private fun formatCooldown(totalSeconds: Long): String {
+        val mins = totalSeconds / 60L
+        val secs = totalSeconds % 60L
+        return if (mins > 0L) {
+            "${mins}m ${secs}s"
+        } else {
+            "${secs}s"
+        }
     }
 
     private fun unlockWithPasscode() {
+        val lockManager = app.container.appLockManager
+        if (lockManager.isInLockout()) {
+            syncLockoutUi()
+            return
+        }
         binding.passcodeInputLayout.error = null
         val candidate = binding.passcodeEdit.text?.toString().orEmpty()
-        if (app.container.appLockManager.unlockWithPasscode(candidate)) {
+        if (lockManager.unlockWithPasscode(candidate)) {
             finish()
         } else {
             binding.passcodeEdit.text?.clear()
-            binding.passcodeInputLayout.error = getString(R.string.error_passcode_invalid)
+            val remainingLockout = lockManager.remainingLockoutSeconds()
+            if (remainingLockout > 0L) {
+                syncLockoutUi()
+            } else {
+                val left = lockManager.remainingAttemptsBeforeLockout()
+                binding.passcodeInputLayout.error = if (left in 1..3) {
+                    getString(R.string.error_passcode_attempts_remaining, left)
+                } else {
+                    getString(R.string.error_passcode_invalid)
+                }
+            }
         }
     }
 

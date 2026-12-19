@@ -8,4 +8,10 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="wapp_lock_secure.xml" />
     <exclude domain="sharedpref" path="wapp_session.xml" />
+    <exclude domain="sharedpref" path="wapp_recent_numbers.xml" />
+    <exclude domain="sharedpref" path="wapp_drive_sync_meta.xml" />
+    <exclude domain="sharedpref" path="settings.xml" />
+    <exclude domain="database" path="wapp.db" />
+    <exclude domain="database" path="wapp.db-wal" />
+    <exclude domain="database" path="wapp.db-shm" />
 </full-backup-content>

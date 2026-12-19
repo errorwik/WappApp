@@ -267,6 +267,7 @@ class BackupManager(
         actorUid: String = "local"
     ): Pair<File, BackupExportResult> {
         val export = createSnapshot(businessId, actorUid)
+        com.example.wapp.ReceiptGenerator.pruneReceiptCache(context)
         val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
         val file = File(dir, "wapp_backup_${System.currentTimeMillis()}.json")
         file.writeText(export.json, Charsets.UTF_8)
@@ -298,13 +299,27 @@ class BackupManager(
         actorUid: String = "local"
     ): RestoreResult {
         return try {
-            val json = context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                it.readText()
-            } ?: return RestoreResult.Error("Unable to read selected backup file")
+            val stream = context.contentResolver.openInputStream(uri)
+                ?: return RestoreResult.Error("Unable to read selected backup file")
+            val json = stream.bufferedReader(Charsets.UTF_8).use {
+                readTextWithLimit(it, MAX_BACKUP_JSON_CHARS)
+            } ?: return RestoreResult.Error("Backup file exceeds maximum supported size")
             restoreFromJson(json, targetBusinessId, actorUid)
         } catch (e: Exception) {
             RestoreResult.Error(e.localizedMessage ?: "Failed to read backup file")
         }
+    }
+
+    internal fun readTextWithLimit(reader: java.io.Reader, maxChars: Int): String? {
+        val sb = StringBuilder()
+        val buf = CharArray(8192)
+        while (true) {
+            val read = reader.read(buf)
+            if (read == -1) break
+            if (sb.length + read > maxChars) return null
+            sb.append(buf, 0, read)
+        }
+        return sb.toString()
     }
 
     suspend fun restoreFromJson(

@@ -40,9 +40,49 @@ object ReceiptGenerator {
         return transactionId.take(8).uppercase(Locale.US)
     }
 
+    private const val RECEIPT_CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
+    private const val RECEIPT_CACHE_MAX_FILES = 25
+
+    private val timestampFormatter = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat {
+            return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        }
+    }
+
     fun formatTimestamp(timestampMillis: Long): String {
-        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+        val formatter = timestampFormatter.get()
+            ?: SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
         return formatter.format(Date(timestampMillis))
+    }
+
+    /**
+     * Deletes expired or excess temporary receipt, report, and backup export files from cacheDir/receipts.
+     */
+    fun pruneReceiptCache(
+        context: Context,
+        maxAgeMillis: Long = RECEIPT_CACHE_MAX_AGE_MS,
+        maxKeepFiles: Int = RECEIPT_CACHE_MAX_FILES,
+        nowMillis: Long = System.currentTimeMillis()
+    ): Int {
+        val dir = File(context.cacheDir, "receipts")
+        if (!dir.exists() || !dir.isDirectory) return 0
+        val files = dir.listFiles()?.filter { it.isFile } ?: return 0
+        var deleted = 0
+        val remaining = mutableListOf<File>()
+        for (file in files) {
+            if ((nowMillis - file.lastModified()) > maxAgeMillis) {
+                if (runCatching { file.delete() }.getOrDefault(false)) deleted++
+            } else {
+                remaining.add(file)
+            }
+        }
+        if (remaining.size > maxKeepFiles) {
+            remaining.sortByDescending { it.lastModified() }
+            for (extra in remaining.drop(maxKeepFiles)) {
+                if (runCatching { extra.delete() }.getOrDefault(false)) deleted++
+            }
+        }
+        return deleted
     }
 
     fun buildPlainTextReceipt(
@@ -98,6 +138,7 @@ object ReceiptGenerator {
         operatorLabel: String,
         responses: List<TransactionResponseEntity> = emptyList()
     ): File {
+        pruneReceiptCache(context)
         val receiptsDir = File(context.cacheDir, "receipts").apply { mkdirs() }
         val outFile = File(receiptsDir, "wapp_receipt_${shortReceiptId(record.id)}.pdf")
 

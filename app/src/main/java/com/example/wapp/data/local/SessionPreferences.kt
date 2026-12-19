@@ -15,9 +15,26 @@ class SessionPreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val gson = Gson()
 
-    fun isRememberMeEnabled(): Boolean = prefs.getBoolean(KEY_REMEMBER_ME, true)
+    @Volatile
+    private var cachedRememberMe: Boolean? = null
+
+    @Volatile
+    private var cachedLastLoginAt: Long? = null
+
+    @Volatile
+    private var cachedSession: BusinessSession? = null
+
+    @Volatile
+    private var sessionLoaded: Boolean = false
+
+    fun isRememberMeEnabled(): Boolean {
+        return cachedRememberMe ?: prefs.getBoolean(KEY_REMEMBER_ME, true).also {
+            cachedRememberMe = it
+        }
+    }
 
     fun setRememberMeEnabled(enabled: Boolean) {
+        cachedRememberMe = enabled
         prefs.edit().putBoolean(KEY_REMEMBER_ME, enabled).apply()
     }
 
@@ -26,6 +43,8 @@ class SessionPreferences(context: Context) {
         recordLoginTimestamp: Boolean = true,
         nowMillis: Long = System.currentTimeMillis()
     ) {
+        cachedSession = session
+        sessionLoaded = true
         val editor = prefs.edit()
             .putString(KEY_UID, session.uid)
             .putString(KEY_EMAIL, session.email)
@@ -38,16 +57,22 @@ class SessionPreferences(context: Context) {
             .putString(KEY_PERMISSIONS_JSON, gson.toJson(session.permissions))
             .putBoolean(KEY_MEMBER_ACTIVE, session.active)
         if (recordLoginTimestamp) {
+            cachedLastLoginAt = nowMillis
             editor.putLong(KEY_LAST_LOGIN_AT, nowMillis)
         }
         editor.apply()
     }
 
     fun refreshLoginTimestamp(nowMillis: Long = System.currentTimeMillis()) {
+        cachedLastLoginAt = nowMillis
         prefs.edit().putLong(KEY_LAST_LOGIN_AT, nowMillis).apply()
     }
 
-    fun getLastLoginAtMillis(): Long = prefs.getLong(KEY_LAST_LOGIN_AT, 0L)
+    fun getLastLoginAtMillis(): Long {
+        return cachedLastLoginAt ?: prefs.getLong(KEY_LAST_LOGIN_AT, 0L).also {
+            cachedLastLoginAt = it
+        }
+    }
 
     fun hasValidMonthlyOfflineSession(nowMillis: Long = System.currentTimeMillis()): Boolean {
         if (!isRememberMeEnabled()) return false
@@ -67,16 +92,29 @@ class SessionPreferences(context: Context) {
     }
 
     fun updateUserDisplayName(fullName: String) {
+        cachedSession = cachedSession?.copy(fullName = fullName)
         prefs.edit().putString(KEY_FULL_NAME, fullName).apply()
     }
 
     fun getCachedSession(): BusinessSession? {
+        if (sessionLoaded) return cachedSession
+        synchronized(this) {
+            if (sessionLoaded) return cachedSession
+            val loaded = readSessionFromPrefs()
+            cachedSession = loaded
+            sessionLoaded = true
+            return loaded
+        }
+    }
+
+    private fun readSessionFromPrefs(): BusinessSession? {
         val uid = prefs.getString(KEY_UID, null)?.takeIf { it.isNotBlank() } ?: return null
         val businessId = prefs.getString(KEY_BUSINESS_ID, null)?.takeIf { it.isNotBlank() } ?: return null
         val permsJson = prefs.getString(KEY_PERMISSIONS_JSON, null)
         val permissions = try {
             if (permsJson.isNullOrBlank()) BusinessPermissions.OPERATOR_DEFAULTS
             else gson.fromJson(permsJson, BusinessPermissions::class.java)
+                ?: BusinessPermissions.OPERATOR_DEFAULTS
         } catch (_: Exception) {
             BusinessPermissions.OPERATOR_DEFAULTS
         }
@@ -90,12 +128,15 @@ class SessionPreferences(context: Context) {
             ownerUid = prefs.getString(KEY_OWNER_UID, "").orEmpty(),
             role = BusinessRole.fromString(prefs.getString(KEY_ROLE, null)),
             permissions = permissions,
-            active = prefs.getBoolean(KEY_MEMBER_ACTIVE, true)
+            active = prefs.getBoolean(KEY_MEMBER_ACTIVE, false)
         )
     }
 
     fun clearSession() {
         val remember = isRememberMeEnabled()
+        cachedSession = null
+        sessionLoaded = true
+        cachedLastLoginAt = 0L
         prefs.edit().clear().putBoolean(KEY_REMEMBER_ME, remember).apply()
     }
 

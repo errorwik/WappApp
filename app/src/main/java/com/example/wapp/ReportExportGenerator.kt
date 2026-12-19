@@ -20,9 +20,18 @@ import java.util.Locale
  */
 object ReportExportGenerator {
 
+    private val csvDateFormat = object : ThreadLocal<SimpleDateFormat>() {
+        override fun initialValue(): SimpleDateFormat {
+            return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        }
+    }
+
+    private val SAFE_PHONE_OR_NUMBER_REGEX = Regex("^[+-]\\d+(?:\\.\\d+)?$")
+
     fun buildCsv(records: List<TransactionRecord>): String {
-        val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-        val sb = StringBuilder()
+        val dateFormat = csvDateFormat.get()
+            ?: SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        val sb = StringBuilder(records.size * 128 + 128)
         sb.appendLine("id,timestamp,type,number,amount_ghs,status,sim_slot,network,reference,operator_uid,description,response_text")
         for (tx in records) {
             val formattedTime = dateFormat.format(Date(tx.timestampMillis))
@@ -48,12 +57,24 @@ object ReportExportGenerator {
     }
 
     internal fun escapeCsv(raw: String): String {
-        val clean = raw.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ')
-        return if (clean.contains(',') || clean.contains('"')) {
-            "\"" + clean.replace("\"", "\"\"") + "\""
+        val collapsed = raw.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ')
+        val neutralized = neutralizeCsvFormula(collapsed)
+        return if (neutralized.contains(',') || neutralized.contains('"')) {
+            "\"" + neutralized.replace("\"", "\"\"") + "\""
         } else {
-            clean
+            neutralized
         }
+    }
+
+    private fun neutralizeCsvFormula(value: String): String {
+        if (value.isEmpty()) return value
+        val first = value[0]
+        val isDangerousPrefix = when (first) {
+            '=', '@', '\t' -> true
+            '+', '-' -> !SAFE_PHONE_OR_NUMBER_REGEX.matches(value.trim())
+            else -> false
+        }
+        return if (isDangerousPrefix) "'$value" else value
     }
 
     fun writeCsvToCacheFile(
@@ -61,6 +82,7 @@ object ReportExportGenerator {
         records: List<TransactionRecord>,
         filePrefix: String = "wapp_report"
     ): File {
+        ReceiptGenerator.pruneReceiptCache(context)
         val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
         val file = File(dir, "${filePrefix}_${System.currentTimeMillis()}.csv")
         file.writeText(buildCsv(records), Charsets.UTF_8)
@@ -89,6 +111,7 @@ object ReportExportGenerator {
         businessName: String,
         report: ReportsRepository.BusinessReportSummary
     ): File {
+        ReceiptGenerator.pruneReceiptCache(context)
         val dir = File(context.cacheDir, "receipts").apply { mkdirs() }
         val slug = report.period.name.lowercase(Locale.US)
         val outFile = File(dir, "wapp_report_${slug}_${System.currentTimeMillis()}.pdf")

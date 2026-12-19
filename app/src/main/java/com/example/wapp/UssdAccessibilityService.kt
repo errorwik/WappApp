@@ -21,6 +21,9 @@ class UssdAccessibilityService : AccessibilityService() {
         private const val STEP_TIMEOUT_MS = 45_000L
         private const val PIN_TIMEOUT_MS = 120_000L
         private const val USSD_DISMISS_GRACE_MS = 5_000L
+        private const val CONTENT_EVENT_THROTTLE_MS = 120L
+        private const val MAX_TREE_DEPTH = 16
+        private const val MAX_NODES_VISITED = 250
 
         private val ACTION_BUTTON_LABELS = setOf(
             "send", "reply", "submit", "ok", "cancel", "close", "dismiss", "done", "got it", "confirm"
@@ -227,6 +230,12 @@ class UssdAccessibilityService : AccessibilityService() {
             event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
             event.eventType != AccessibilityEvent.TYPE_WINDOWS_CHANGED
         ) return
+
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
+            val nowMs = android.os.SystemClock.elapsedRealtime()
+            if (nowMs - lastContentEventMs < CONTENT_EVENT_THROTTLE_MS) return
+            lastContentEventMs = nowMs
+        }
 
         val ussdRoot = findActiveUssdRoot()
         if (ussdRoot == null) {
@@ -437,16 +446,24 @@ class UssdAccessibilityService : AccessibilityService() {
         return null
     }
 
+    private var lastContentEventMs: Long = 0L
+
     private fun collectDialogText(root: AccessibilityNodeInfo): String {
         val lines = LinkedHashSet<String>()
-        collectDialogTextRecursive(root, lines)
+        val counter = IntArray(1)
+        collectDialogTextRecursive(root, lines, depth = 0, visited = counter)
         return lines.joinToString("\n")
     }
 
     private fun collectDialogTextRecursive(
         node: AccessibilityNodeInfo,
-        out: LinkedHashSet<String>
+        out: LinkedHashSet<String>,
+        depth: Int,
+        visited: IntArray
     ) {
+        if (depth > MAX_TREE_DEPTH || visited[0] >= MAX_NODES_VISITED) return
+        visited[0]++
+
         val cls = node.className?.toString().orEmpty()
         val isInputOrButton = cls.endsWith("EditText") || cls.endsWith("Button")
         if (!isInputOrButton && cls.contains("TextView", ignoreCase = true)) {
@@ -455,9 +472,11 @@ class UssdAccessibilityService : AccessibilityService() {
                 out.add(txt)
             }
         }
-        for (i in 0 until node.childCount) {
+        val childCount = node.childCount
+        for (i in 0 until childCount) {
+            if (visited[0] >= MAX_NODES_VISITED) return
             node.getChild(i)?.let { child ->
-                collectDialogTextRecursive(child, out)
+                collectDialogTextRecursive(child, out, depth + 1, visited)
             }
         }
     }
@@ -467,11 +486,27 @@ class UssdAccessibilityService : AccessibilityService() {
         classSuffix: String
     ): List<AccessibilityNodeInfo> {
         val list = mutableListOf<AccessibilityNodeInfo>()
-        if (node.className?.toString()?.endsWith(classSuffix) == true) list.add(node)
-        for (i in 0 until node.childCount) {
-            node.getChild(i)?.let { child -> list.addAll(findNodesByClassSuffix(child, classSuffix)) }
-        }
+        findNodesByClassSuffixRecursive(node, classSuffix, list, depth = 0, visited = IntArray(1))
         return list
+    }
+
+    private fun findNodesByClassSuffixRecursive(
+        node: AccessibilityNodeInfo,
+        classSuffix: String,
+        out: MutableList<AccessibilityNodeInfo>,
+        depth: Int,
+        visited: IntArray
+    ) {
+        if (depth > MAX_TREE_DEPTH || visited[0] >= MAX_NODES_VISITED) return
+        visited[0]++
+        if (node.className?.toString()?.endsWith(classSuffix) == true) out.add(node)
+        val childCount = node.childCount
+        for (i in 0 until childCount) {
+            if (visited[0] >= MAX_NODES_VISITED) return
+            node.getChild(i)?.let { child ->
+                findNodesByClassSuffixRecursive(child, classSuffix, out, depth + 1, visited)
+            }
+        }
     }
 
     private fun findActionButton(

@@ -1,6 +1,7 @@
 package com.example.wapp.security
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyStore
@@ -20,6 +21,11 @@ interface LockStorage {
     fun setBiometricEnabled(enabled: Boolean)
     fun getTimeoutMinutes(): Int
     fun setTimeoutMinutes(minutes: Int)
+    fun getFailedAttempts(): Int
+    fun setFailedAttempts(count: Int)
+    fun getLockoutUntilEpochMillis(): Long
+    fun setLockoutUntilEpochMillis(epochMillis: Long)
+    fun clearLockoutState()
 }
 
 /**
@@ -51,6 +57,8 @@ class SecureLockStorage(context: Context) : LockStorage {
     override fun clearPasscode() {
         prefs.edit()
             .remove(KEY_PASSCODE_BLOB)
+            .remove(KEY_FAILED_ATTEMPTS)
+            .remove(KEY_LOCKOUT_UNTIL_MS)
             .putBoolean(KEY_LOCK_ENABLED, false)
             .putBoolean(KEY_BIOMETRIC_ENABLED, false)
             .apply()
@@ -76,6 +84,29 @@ class SecureLockStorage(context: Context) : LockStorage {
         prefs.edit().putInt(KEY_TIMEOUT_MINUTES, minutes.coerceIn(1, 60)).apply()
     }
 
+    override fun getFailedAttempts(): Int = prefs.getInt(KEY_FAILED_ATTEMPTS, 0).coerceAtLeast(0)
+
+    override fun setFailedAttempts(count: Int) {
+        prefs.edit().putInt(KEY_FAILED_ATTEMPTS, count.coerceAtLeast(0)).apply()
+    }
+
+    override fun getLockoutUntilEpochMillis(): Long = prefs.getLong(KEY_LOCKOUT_UNTIL_MS, 0L).coerceAtLeast(0L)
+
+    override fun setLockoutUntilEpochMillis(epochMillis: Long) {
+        prefs.edit().putLong(KEY_LOCKOUT_UNTIL_MS, epochMillis.coerceAtLeast(0L)).apply()
+    }
+
+    override fun clearLockoutState() {
+        prefs.edit()
+            .remove(KEY_FAILED_ATTEMPTS)
+            .remove(KEY_LOCKOUT_UNTIL_MS)
+            .apply()
+    }
+
+    private fun isRobolectricHost(): Boolean {
+        return Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+    }
+
     private fun getOrCreateAesKey(): SecretKey? {
         return try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -99,7 +130,13 @@ class SecureLockStorage(context: Context) : LockStorage {
     }
 
     private fun encryptString(plain: String): String {
-        val key = getOrCreateAesKey() ?: return "PLAIN:" + Base64.getEncoder().encodeToString(plain.toByteArray())
+        val key = getOrCreateAesKey()
+        if (key == null) {
+            if (isRobolectricHost()) {
+                return "PLAIN:" + Base64.getEncoder().encodeToString(plain.toByteArray(Charsets.UTF_8))
+            }
+            throw IllegalStateException("Secure hardware keystore is unavailable on this device")
+        }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, key)
         val iv = cipher.iv
@@ -112,6 +149,7 @@ class SecureLockStorage(context: Context) : LockStorage {
     private fun decryptString(blob: String): String? {
         return try {
             if (blob.startsWith("PLAIN:")) {
+                if (!isRobolectricHost()) return null
                 val raw = Base64.getDecoder().decode(blob.removePrefix("PLAIN:"))
                 return String(raw, Charsets.UTF_8)
             }
@@ -139,5 +177,7 @@ class SecureLockStorage(context: Context) : LockStorage {
         private const val KEY_LOCK_ENABLED = "lock_enabled"
         private const val KEY_BIOMETRIC_ENABLED = "biometric_enabled"
         private const val KEY_TIMEOUT_MINUTES = "timeout_minutes"
+        private const val KEY_FAILED_ATTEMPTS = "failed_attempts"
+        private const val KEY_LOCKOUT_UNTIL_MS = "lockout_until_ms"
     }
 }

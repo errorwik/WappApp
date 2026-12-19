@@ -386,4 +386,32 @@ class Phase6SyncReportsExportsTest {
             shadowOf(historyActivity).nextStartedActivity?.component?.className
         )
     }
+
+    @Test
+    fun `csv export neutralizes spreadsheet formula prefixes while keeping phone numbers readable`() {
+        assertEquals("'=CMD|' /C calc'!A0", ReportExportGenerator.escapeCsv("=CMD|' /C calc'!A0"))
+        assertEquals("'@SUM(1+1)", ReportExportGenerator.escapeCsv("@SUM(1+1)"))
+        assertEquals("'+1+1", ReportExportGenerator.escapeCsv("+1+1"))
+        assertEquals("'-2+3", ReportExportGenerator.escapeCsv("-2+3"))
+        assertEquals("'\tformula", ReportExportGenerator.escapeCsv("\tformula"))
+        assertEquals("+233244123456", ReportExportGenerator.escapeCsv("+233244123456"))
+        assertEquals("123.45", ReportExportGenerator.escapeCsv("123.45"))
+    }
+
+    @Test
+    fun `backup manager bounded stream reader rejects oversized input without reading past limit`() {
+        val manager = BackupManager(
+            workflowDao = inMemoryDb.workflowDao(),
+            contactDao = inMemoryDb.contactDao(),
+            limitDao = inMemoryDb.limitDao(),
+            transactionDao = inMemoryDb.transactionDao(),
+            backupRecordDao = inMemoryDb.backupRecordDao(),
+            auditLogDao = inMemoryDb.auditLogDao()
+        )
+        val ok = manager.readTextWithLimit(java.io.StringReader("{\"ok\":true}"), 32)
+        assertEquals("{\"ok\":true}", ok)
+
+        val oversized = manager.readTextWithLimit(java.io.StringReader("x".repeat(64)), 32)
+        assertEquals(null, oversized)
+    }
 }

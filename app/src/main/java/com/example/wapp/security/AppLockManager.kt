@@ -21,7 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 class AppLockManager(
     private val storage: LockStorage,
     private val ussdSessionActiveProvider: () -> Boolean,
-    private val elapsedRealtimeProvider: () -> Long = { SystemClock.elapsedRealtime() }
+    private val elapsedRealtimeProvider: () -> Long = { SystemClock.elapsedRealtime() },
+    private val wallClockProvider: () -> Long = { System.currentTimeMillis() }
 ) : Application.ActivityLifecycleCallbacks {
 
     private var startedActivityCount = 0
@@ -52,6 +53,7 @@ class AppLockManager(
         storage.setAppLockEnabled(enableLock)
         storage.setBiometricEnabled(enableBiometric)
         storage.setTimeoutMinutes(timeoutMinutes)
+        storage.clearLockoutState()
         lastUserInteractionMs = elapsedRealtimeProvider()
         pendingLockAfterUssd = false
         _isLocked.value = false
@@ -79,6 +81,7 @@ class AppLockManager(
 
     fun clearOnSignOut() {
         storage.clearPasscode()
+        storage.clearLockoutState()
         _isLocked.value = false
         pendingLockAfterUssd = false
         suppressNextBackgroundLock = false
@@ -146,21 +149,54 @@ class AppLockManager(
         }
     }
 
+    fun getFailedAttempts(): Int = storage.getFailedAttempts()
+
+    fun remainingAttemptsBeforeLockout(): Int =
+        (MAX_FAILED_ATTEMPTS - storage.getFailedAttempts()).coerceAtLeast(0)
+
+    fun remainingLockoutSeconds(): Long {
+        val lockoutUntil = storage.getLockoutUntilEpochMillis()
+        if (lockoutUntil <= 0L) return 0L
+        val remainingMs = lockoutUntil - wallClockProvider()
+        return if (remainingMs > 0L) (remainingMs + 999L) / 1000L else 0L
+    }
+
+    fun isInLockout(): Boolean = remainingLockoutSeconds() > 0L
+
     fun unlockWithPasscode(candidate: String): Boolean {
+        if (isInLockout()) return false
         val stored = storage.getStoredPasscode() ?: return false
         val ok = PasscodeHasher.verify(candidate, stored)
         if (ok) {
+            storage.clearLockoutState()
             _isLocked.value = false
             pendingLockAfterUssd = false
             lastUserInteractionMs = elapsedRealtimeProvider()
+        } else {
+            val attempts = storage.getFailedAttempts() + 1
+            storage.setFailedAttempts(attempts)
+            if (attempts >= MAX_FAILED_ATTEMPTS) {
+                val cooldownMs = cooldownMillisForAttemptCount(attempts)
+                storage.setLockoutUntilEpochMillis(wallClockProvider() + cooldownMs)
+            }
         }
         return ok
     }
 
     fun unlockWithBiometric() {
+        storage.clearLockoutState()
         _isLocked.value = false
         pendingLockAfterUssd = false
         lastUserInteractionMs = elapsedRealtimeProvider()
+    }
+
+    private fun cooldownMillisForAttemptCount(attempts: Int): Long {
+        return when {
+            attempts <= MAX_FAILED_ATTEMPTS -> 30_000L
+            attempts == MAX_FAILED_ATTEMPTS + 1 -> 60_000L
+            attempts == MAX_FAILED_ATTEMPTS + 2 -> 300_000L
+            else -> 900_000L
+        }
     }
 
     private fun hasTimedOut(): Boolean {
@@ -221,4 +257,8 @@ class AppLockManager(
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
 
     override fun onActivityDestroyed(activity: Activity) {}
+
+    companion object {
+        const val MAX_FAILED_ATTEMPTS = 5
+    }
 }

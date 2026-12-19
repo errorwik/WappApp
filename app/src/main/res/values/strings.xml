@@ -221,6 +221,8 @@
     <string name="forgot_passcode_title">Sign Out &amp; Reset Passcode?</string>
     <string name="forgot_passcode_message">Signing out clears your local app passcode. You will need to sign in online again to access Wapp.</string>
     <string name="error_passcode_invalid">Incorrect passcode</string>
+    <string name="error_passcode_attempts_remaining">Incorrect passcode (%1$d left before cooldown)</string>
+    <string name="error_passcode_locked_out">Too many attempts. Try again in %1$s.</string>
     <string name="error_passcode_format">Enter a 4 to 8 digit numeric passcode</string>
     <string name="lock_settings_title">App Lock &amp; Security</string>
     <string name="lock_settings_subtitle">Protect Wapp with a local passcode, biometric unlock, and automatic lock when closing the app or after inactivity.</string>

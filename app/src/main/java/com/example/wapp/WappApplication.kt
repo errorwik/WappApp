@@ -201,6 +201,9 @@ class WappApplication : Application() {
                 }.onFailure { err ->
                     Log.e("WappApplication", "In-flight recovery failed during startup", err)
                 }
+                runCatching {
+                    ReceiptGenerator.pruneReceiptCache(this)
+                }
                 startupReady = true
             }
         }

@@ -311,4 +311,35 @@ class Phase7HardeningRegressionTest {
         assertEquals(TransactionDetailActivity::class.java.name, startedIntent.component?.className)
         assertEquals(unresolved.id, startedIntent.getStringExtra(TransactionDetailActivity.EXTRA_TRANSACTION_ID))
     }
+
+    @Test
+    fun `receipt cache pruning deletes expired files and enforces max retention count`() {
+        val receiptsDir = java.io.File(context.cacheDir, "receipts").apply { mkdirs() }
+        receiptsDir.listFiles()?.forEach { it.delete() }
+
+        val now = 2_000_000_000_000L
+        val oldFile = java.io.File(receiptsDir, "old_receipt.pdf").apply {
+            writeText("old")
+            setLastModified(now - (48L * 60L * 60L * 1000L))
+        }
+        val keepFiles = (1..4).map { idx ->
+            java.io.File(receiptsDir, "fresh_$idx.pdf").apply {
+                writeText("fresh $idx")
+                setLastModified(now - (idx * 60_000L))
+            }
+        }
+
+        val deleted = ReceiptGenerator.pruneReceiptCache(
+            context = context,
+            maxAgeMillis = 24L * 60L * 60L * 1000L,
+            maxKeepFiles = 2,
+            nowMillis = now
+        )
+        assertEquals(3, deleted)
+        assertFalse(oldFile.exists())
+        assertTrue(keepFiles[0].exists())
+        assertTrue(keepFiles[1].exists())
+        assertFalse(keepFiles[2].exists())
+        assertFalse(keepFiles[3].exists())
+    }
 }
