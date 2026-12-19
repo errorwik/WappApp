@@ -22,15 +22,15 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
-            android:minHeight="60dp"
+            android:minHeight="52dp"
             android:orientation="horizontal"
             android:paddingStart="@dimen/wapp_spacing_md"
             android:paddingEnd="4dp">
 
             <FrameLayout
                 android:id="@+id/home_brand_mark"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:layout_marginEnd="10dp"
                 android:background="@drawable/bg_brand_mark"
                 android:contentDescription="@string/content_desc_brand_mark">
@@ -43,7 +43,7 @@
                     android:includeFontPadding="false"
                     android:text="W"
                     android:textColor="@color/wapp_text_primary"
-                    android:textSize="20sp"
+                    android:textSize="19sp"
                     android:textStyle="bold" />
             </FrameLayout>
 
@@ -53,7 +53,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@android:color/transparent"
-                android:minHeight="56dp"
+                android:minHeight="48dp"
                 app:contentInsetStart="0dp"
                 app:contentInsetStartWithNavigation="0dp"
                 app:menu="@menu/menu_top_app_bar"
@@ -75,8 +75,8 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="@dimen/wapp_spacing_md"
-            android:paddingTop="2dp"
-            android:paddingBottom="12dp">
+            android:paddingTop="0dp"
+            android:paddingBottom="8dp">
 
             <LinearLayout
                 android:id="@+id/headerWorkspacePill"
@@ -89,7 +89,7 @@
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackgroundBorderless"
                 android:gravity="center_vertical"
-                android:minHeight="36dp"
+                android:minHeight="32dp"
                 android:orientation="horizontal"
                 android:paddingStart="10dp"
                 android:paddingEnd="8dp">
@@ -135,10 +135,10 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_role_pill_amber"
                 android:gravity="center_vertical"
-                android:minHeight="32dp"
+                android:minHeight="28dp"
                 android:orientation="horizontal"
                 android:paddingHorizontal="10dp"
-                android:paddingVertical="4dp">
+                android:paddingVertical="3dp">
 
                 <ImageView
                     android:layout_width="13dp"
@@ -189,15 +189,16 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:fillViewport="true">
+            android:fillViewport="true"
+            android:overScrollMode="never">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="@dimen/wapp_spacing_md"
-                android:paddingTop="14dp"
-                android:paddingBottom="@dimen/wapp_spacing_md">
+                android:paddingHorizontal="12dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp">
 
                 <!-- Elevated Transaction Entry Card -->
                 <LinearLayout
@@ -206,25 +207,25 @@
                     android:background="@drawable/card_large_surface_bg"
                     android:elevation="1dp"
                     android:orientation="vertical"
-                    android:padding="@dimen/wapp_spacing_md">
+                    android:padding="12dp">
 
                     <!-- Section Header with Icon Badge -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
                         <FrameLayout
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:layout_marginEnd="10dp"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginEnd="8dp"
                             android:background="@drawable/bg_icon_badge_amber">
 
                             <ImageView
-                                android:layout_width="17dp"
-                                android:layout_height="17dp"
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="@string/content_desc_section_transfer"
                                 android:src="@drawable/ic_send_money"
@@ -237,7 +238,7 @@
                             android:text="@string/section_transfer_details"
                             android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
                             android:textColor="@color/wapp_text_primary"
-                            android:textSize="15sp" />
+                            android:textSize="14sp" />
                     </LinearLayout>
 
                     <!-- Amount -->
@@ -258,8 +259,9 @@
                             android:fontFamily="@font/plus_jakarta_sans"
                             android:inputType="numberDecimal"
                             android:maxLines="1"
+                            android:paddingVertical="10dp"
                             android:textColor="@color/wapp_text_primary"
-                            android:textSize="22sp"
+                            android:textSize="20sp"
                             android:textStyle="bold" />
                     </com.google.android.material.textfield.TextInputLayout>
 
@@ -269,7 +271,7 @@
                         style="@style/Widget.Wapp.TextInputLayout"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:hint="@string/label_phone"
                         app:helperText="@string/helper_recent_numbers"
                         app:helperTextTextColor="@color/wapp_text_secondary"
@@ -286,17 +288,17 @@
                             android:inputType="phone"
                             android:maxLines="1"
                             android:paddingHorizontal="@dimen/wapp_spacing_md"
-                            android:paddingVertical="14dp"
+                            android:paddingVertical="10dp"
                             android:popupBackground="@drawable/dropdown_background"
                             android:textColor="@color/wapp_text_primary"
-                            android:textSize="17sp" />
+                            android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <!-- Quick Contacts Picker & Save -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
@@ -306,6 +308,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginEnd="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/btn_contacts"
                             app:icon="@drawable/ic_contacts"
                             app:iconGravity="textStart" />
@@ -317,6 +321,8 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/btn_save_contact_inline"
                             app:icon="@drawable/ic_person_add"
                             app:iconGravity="textStart" />
@@ -325,7 +331,7 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="8dp"
                         android:background="@color/wapp_divider" />
 
                     <!-- SIM Slot Selector (hidden on home screen; uses default SIM from Settings) -->
@@ -392,7 +398,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -413,6 +419,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/wapp_spacing_xs"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:text="@string/action_clear_form"
                             android:textColor="@color/wapp_text_secondary"
                             android:textSize="13sp" />
@@ -423,29 +431,29 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
+                    android:layout_marginTop="8dp"
                     android:background="@drawable/card_large_surface_bg"
                     android:elevation="1dp"
                     android:orientation="vertical"
-                    android:padding="@dimen/wapp_spacing_md">
+                    android:padding="12dp">
 
                     <!-- Section Header with Icon Badge -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
                         <FrameLayout
-                            android:layout_width="32dp"
-                            android:layout_height="32dp"
-                            android:layout_marginEnd="10dp"
+                            android:layout_width="26dp"
+                            android:layout_height="26dp"
+                            android:layout_marginEnd="8dp"
                             android:background="@drawable/bg_icon_badge_blue">
 
                             <ImageView
-                                android:layout_width="17dp"
-                                android:layout_height="17dp"
+                                android:layout_width="15dp"
+                                android:layout_height="15dp"
                                 android:layout_gravity="center"
                                 android:contentDescription="@string/content_desc_section_actions"
                                 android:src="@drawable/ic_bolt"
@@ -458,7 +466,7 @@
                             android:text="@string/section_quick_actions"
                             android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
                             android:textColor="@color/wapp_text_primary"
-                            android:textSize="15sp" />
+                            android:textSize="14sp" />
                     </LinearLayout>
 
                     <!-- Primary & Secondary Transaction Row -->
@@ -475,7 +483,10 @@
                             android:layout_marginEnd="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:maxLines="1"
+                            android:minHeight="@dimen/wapp_min_touch_target"
                             android:text="@string/action_cash_in"
                             app:icon="@drawable/ic_send_money"
                             app:iconGravity="textStart"
@@ -489,7 +500,10 @@
                             android:layout_marginStart="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:maxLines="1"
+                            android:minHeight="@dimen/wapp_min_touch_target"
                             android:text="@string/action_cash_out"
                             app:icon="@drawable/ic_wallet_out"
                             app:iconGravity="textStart"
@@ -499,7 +513,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
@@ -510,7 +524,10 @@
                             android:layout_marginEnd="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:maxLines="1"
+                            android:minHeight="@dimen/wapp_min_touch_target"
                             android:text="@string/action_airtime"
                             app:icon="@drawable/ic_phone_airtime"
                             app:iconGravity="textStart"
@@ -524,7 +541,10 @@
                             android:layout_marginStart="@dimen/wapp_spacing_xs"
                             android:layout_weight="1"
                             android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
                             android:maxLines="1"
+                            android:minHeight="@dimen/wapp_min_touch_target"
                             android:text="@string/action_pay_merchant"
                             app:icon="@drawable/ic_storefront"
                             app:iconGravity="textStart"
@@ -534,8 +554,8 @@
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
-                        android:layout_marginTop="12dp"
-                        android:layout_marginBottom="10dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="6dp"
                         android:background="@color/wapp_divider" />
 
                     <com.google.android.material.button.MaterialButton
@@ -543,6 +563,9 @@
                         style="@style/Widget.Wapp.Button.Outlined"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="@dimen/wapp_min_touch_target"
                         android:text="@string/action_custom_ussd"
                         app:backgroundTint="@color/wapp_surface_variant"
                         app:icon="@drawable/ic_dialpad"
@@ -554,14 +577,13 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minHeight="@dimen/wapp_min_touch_target"
                         android:text="@string/action_create_custom"
                         app:icon="@drawable/ic_tune"
                         app:iconGravity="textStart" />
                 </LinearLayout>
-
-                <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="104dp" />
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
