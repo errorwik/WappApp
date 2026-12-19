@@ -5,7 +5,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/wapp_canvas"
-    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <!-- Unified Elevated Home Header Band -->
@@ -180,6 +179,7 @@
     </LinearLayout>
 
     <FrameLayout
+        android:id="@+id/main_content_frame"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -196,18 +196,19 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="12dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="8dp">
+                android:paddingHorizontal="@dimen/wapp_home_horizontal_padding"
+                android:paddingTop="@dimen/wapp_home_card_gap"
+                android:paddingBottom="@dimen/wapp_home_card_gap">
 
                 <!-- Elevated Transaction Entry Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_weight="1"
                     android:background="@drawable/card_large_surface_bg"
                     android:elevation="1dp"
                     android:orientation="vertical"
-                    android:padding="12dp">
+                    android:padding="@dimen/wapp_home_card_padding">
 
                     <!-- Section Header with Icon Badge -->
                     <LinearLayout
@@ -241,6 +242,11 @@
                             android:textSize="14sp" />
                     </LinearLayout>
 
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
                     <!-- Amount -->
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/amount_input_layout"
@@ -264,6 +270,11 @@
                             android:textSize="20sp"
                             android:textStyle="bold" />
                     </com.google.android.material.textfield.TextInputLayout>
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
 
                     <!-- Phone / Merchant Number -->
                     <com.google.android.material.textfield.TextInputLayout
@@ -293,6 +304,11 @@
                             android:textColor="@color/wapp_text_primary"
                             android:textSize="16sp" />
                     </com.google.android.material.textfield.TextInputLayout>
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
 
                     <!-- Quick Contacts Picker & Save -->
                     <LinearLayout
@@ -327,6 +343,11 @@
                             app:icon="@drawable/ic_person_add"
                             app:iconGravity="textStart" />
                     </LinearLayout>
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
 
                     <View
                         android:layout_width="match_parent"
@@ -432,11 +453,12 @@
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="@dimen/wapp_home_card_gap"
+                    android:layout_weight="1.1"
                     android:background="@drawable/card_large_surface_bg"
                     android:elevation="1dp"
                     android:orientation="vertical"
-                    android:padding="12dp">
+                    android:padding="@dimen/wapp_home_card_padding">
 
                     <!-- Section Header with Icon Badge -->
                     <LinearLayout
@@ -469,6 +491,11 @@
                             android:textColor="@color/wapp_text_primary"
                             android:textSize="14sp" />
                     </LinearLayout>
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
 
                     <!-- Primary & Secondary Transaction Row -->
                     <LinearLayout
@@ -511,6 +538,11 @@
                             app:iconPadding="6dp" />
                     </LinearLayout>
 
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="0.7" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -552,12 +584,22 @@
                             app:iconPadding="6dp" />
                     </LinearLayout>
 
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="1" />
+
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="1dp"
                         android:layout_marginTop="8dp"
                         android:layout_marginBottom="6dp"
                         android:background="@color/wapp_divider" />
+
+                    <Space
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:layout_weight="0.6" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/custom_ussd_button"
@@ -657,27 +699,54 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Compact Corner Self Chat Notes FAB -->
+        <!-- Revealed Floating Self Chat Notes FAB (starts tucked off right edge) -->
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/notes_fab"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
-            android:layout_margin="12dp"
-            android:alpha="0.85"
+            android:layout_marginEnd="12dp"
+            android:layout_marginBottom="16dp"
             android:contentDescription="@string/self_chat_title"
             android:fontFamily="@font/plus_jakarta_sans"
             android:text="@string/fab_notes"
             android:textAllCaps="false"
             android:textColor="@color/wapp_text_primary"
             android:textStyle="bold"
-            app:backgroundTint="@color/wapp_amber_subtle"
-            app:collapsedSize="48dp"
-            app:elevation="2dp"
+            app:backgroundTint="@color/wapp_amber"
+            app:elevation="4dp"
             app:icon="@drawable/ic_bookmark"
-            app:iconPadding="0dp"
-            app:iconTint="@color/wapp_text_primary"
-            app:strokeColor="@color/wapp_amber"
-            app:strokeWidth="1dp" />
+            app:iconTint="@color/wapp_text_primary" />
+
+        <!-- Subtle Peeking Edge Tab (tap to reveal Notes button) -->
+        <FrameLayout
+            android:id="@+id/notes_edge_handle"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="bottom|end"
+            android:layout_marginBottom="16dp"
+            android:clickable="true"
+            android:contentDescription="@string/show_notes_button"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackgroundBorderless">
+
+            <FrameLayout
+                android:layout_width="24dp"
+                android:layout_height="42dp"
+                android:layout_gravity="end|center_vertical"
+                android:alpha="0.88"
+                android:background="@drawable/bg_notes_edge_tab"
+                android:elevation="3dp">
+
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_gravity="center"
+                    android:layout_marginStart="2dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_bookmark"
+                    app:tint="@color/wapp_amber_dark" />
+            </FrameLayout>
+        </FrameLayout>
     </FrameLayout>
 </LinearLayout>

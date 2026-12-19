@@ -14,4 +14,8 @@
     <dimen name="wapp_min_touch_target">48dp</dimen>
     <dimen name="wapp_button_height">52dp</dimen>
     <dimen name="wapp_stroke_width">1dp</dimen>
+
+    <dimen name="wapp_home_horizontal_padding">12dp</dimen>
+    <dimen name="wapp_home_card_padding">12dp</dimen>
+    <dimen name="wapp_home_card_gap">8dp</dimen>
 </resources>

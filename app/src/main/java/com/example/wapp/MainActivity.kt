@@ -6,10 +6,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Rect
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -18,7 +21,10 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -55,13 +61,16 @@ class MainActivity : AppCompatActivity() {
     private var lastTransactionTapMs = 0L
     private var activeTransactionDialog: AlertDialog? = null
     private var startupPromptsChecked = false
+    private var isNotesFabRevealed = false
+    private val notesAutoTuckHandler = Handler(Looper.getMainLooper())
+    private val notesAutoTuckRunnable = Runnable { tuckNotesFab(animated = true) }
 
     private val ussdResponseListener: (String) -> Unit = { response ->
         runOnUiThread {
             binding.ussdResponseText.text = response
             binding.ussdResponseText.visibility = View.VISIBLE
             binding.ussdResponseContainer.visibility = View.VISIBLE
-            binding.notesFab.visibility = View.GONE
+            hideNotesOverlayForSheet()
             binding.ussdCancelButton.visibility = View.GONE
             binding.ussdOkButton.visibility = View.VISIBLE
             ussdViewModel.postResponse(response)
@@ -111,9 +120,42 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        val baseHeaderTop = binding.homeHeaderContainer.paddingTop
+        val baseScrollBottom = binding.mainScroll.paddingBottom
+        val baseFabBottom = (binding.notesFab.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        val baseHandleBottom = (binding.notesEdgeHandle.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+        val baseSheetBottom = (binding.ussdResponseContainer.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin
+
         ViewCompat.setOnApplyWindowInsetsListener(binding.mainRoot) { view, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left, 0, bars.right, 0)
+            binding.homeHeaderContainer.setPadding(
+                binding.homeHeaderContainer.paddingLeft,
+                baseHeaderTop + bars.top,
+                binding.homeHeaderContainer.paddingRight,
+                binding.homeHeaderContainer.paddingBottom
+            )
+            binding.mainScroll.setPadding(
+                binding.mainScroll.paddingLeft,
+                binding.mainScroll.paddingTop,
+                binding.mainScroll.paddingRight,
+                baseScrollBottom + maxOf(bars.bottom, ime.bottom)
+            )
+            (binding.notesFab.layoutParams as ViewGroup.MarginLayoutParams).apply {
+                bottomMargin = baseFabBottom + bars.bottom
+                binding.notesFab.layoutParams = this
+            }
+            (binding.notesEdgeHandle.layoutParams as ViewGroup.MarginLayoutParams).apply {
+                bottomMargin = baseHandleBottom + bars.bottom
+                binding.notesEdgeHandle.layoutParams = this
+            }
+            (binding.ussdResponseContainer.layoutParams as ViewGroup.MarginLayoutParams).apply {
+                bottomMargin = baseSheetBottom + bars.bottom
+                binding.ussdResponseContainer.layoutParams = this
+            }
             insets
         }
 
@@ -144,6 +186,9 @@ class MainActivity : AppCompatActivity() {
         refreshWorkspaceHeader()
         refreshSimSlotLabels()
         applyDefaultSimIfUnchanged()
+        if (binding.ussdResponseContainer.visibility != View.VISIBLE) {
+            tuckNotesFab(animated = false)
+        }
         if (!startupPromptsChecked && !app.container.appLockManager.isLocked.value) {
             startupPromptsChecked = true
             promptAccessibilityIfNeeded()
@@ -153,10 +198,18 @@ class MainActivity : AppCompatActivity() {
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         app.container.appLockManager.recordUserInteraction()
+        if (ev?.action == MotionEvent.ACTION_DOWN && isNotesFabRevealed) {
+            val fabRect = Rect()
+            binding.notesFab.getGlobalVisibleRect(fabRect)
+            if (!fabRect.contains(ev.rawX.toInt(), ev.rawY.toInt())) {
+                tuckNotesFab(animated = true)
+            }
+        }
         return super.dispatchTouchEvent(ev)
     }
 
     override fun onDestroy() {
+        notesAutoTuckHandler.removeCallbacks(notesAutoTuckRunnable)
         UssdEventBus.unsubscribe(ussdResponseListener)
         super.onDestroy()
     }
@@ -337,7 +390,7 @@ class MainActivity : AppCompatActivity() {
         UssdEventBus.subscribe(ussdResponseListener)
         binding.ussdOkButton.setOnClickListener {
             binding.ussdResponseContainer.visibility = View.GONE
-            binding.notesFab.visibility = View.VISIBLE
+            showNotesEdgeRestingState()
         }
         binding.ussdCancelButton.setOnClickListener {
             UssdAccessibilityService.cancelSession()
@@ -383,7 +436,7 @@ class MainActivity : AppCompatActivity() {
                             binding.ussdStatusText.visibility = View.GONE
                             binding.ussdCancelButton.visibility = View.GONE
                             if (binding.ussdResponseContainer.visibility != View.VISIBLE) {
-                                binding.notesFab.visibility = View.VISIBLE
+                                showNotesEdgeRestingState()
                             }
                         }
                         UssdEngineState.FINISHED -> {
@@ -391,11 +444,11 @@ class MainActivity : AppCompatActivity() {
                             binding.ussdStatusText.text = snapshot.message
                             binding.ussdCancelButton.visibility = View.GONE
                             binding.ussdOkButton.visibility = View.VISIBLE
-                            binding.notesFab.visibility = View.GONE
+                            hideNotesOverlayForSheet()
                         }
                         else -> {
                             binding.ussdResponseContainer.visibility = View.VISIBLE
-                            binding.notesFab.visibility = View.GONE
+                            hideNotesOverlayForSheet()
                             binding.ussdStatusText.visibility = View.VISIBLE
                             binding.ussdStatusText.text = snapshot.message
                             binding.ussdResponseText.visibility = View.GONE
@@ -482,8 +535,12 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, CustomUssdActivity::class.java))
             }
         }
-        binding.notesFab.shrink()
+        tuckNotesFab(animated = false)
+        binding.notesEdgeHandle.setOnClickListener {
+            revealNotesFab()
+        }
         binding.notesFab.setOnClickListener {
+            notesAutoTuckHandler.removeCallbacks(notesAutoTuckRunnable)
             startActivity(
                 Intent(this, ChatActivity::class.java).apply {
                     putExtra(
@@ -492,6 +549,97 @@ class MainActivity : AppCompatActivity() {
                     )
                 }
             )
+        }
+    }
+
+    private fun notesTuckedOffsetPx(): Float {
+        val density = resources.displayMetrics.density
+        val minClearance = (140f * density).toInt()
+        val width = maxOf(binding.notesFab.width, minClearance)
+        return width + 24f * density
+    }
+
+    private fun hideNotesOverlayForSheet() {
+        notesAutoTuckHandler.removeCallbacks(notesAutoTuckRunnable)
+        isNotesFabRevealed = false
+        binding.notesFab.animate().cancel()
+        binding.notesEdgeHandle.animate().cancel()
+        binding.notesFab.visibility = View.GONE
+        binding.notesEdgeHandle.visibility = View.GONE
+    }
+
+    private fun showNotesEdgeRestingState() {
+        binding.notesFab.visibility = View.VISIBLE
+        if (!isNotesFabRevealed) {
+            tuckNotesFab(animated = false)
+        }
+    }
+
+    private fun revealNotesFab() {
+        if (binding.ussdResponseContainer.visibility == View.VISIBLE) return
+        isNotesFabRevealed = true
+        notesAutoTuckHandler.removeCallbacks(notesAutoTuckRunnable)
+        binding.notesEdgeHandle.animate().cancel()
+        binding.notesEdgeHandle.animate()
+            .alpha(0f)
+            .translationX(28f * resources.displayMetrics.density)
+            .setDuration(140L)
+            .withEndAction {
+                if (isNotesFabRevealed) {
+                    binding.notesEdgeHandle.visibility = View.GONE
+                }
+            }
+            .start()
+
+        binding.notesFab.visibility = View.VISIBLE
+        binding.notesFab.extend()
+        binding.notesFab.translationX = notesTuckedOffsetPx()
+        binding.notesFab.alpha = 0f
+        binding.notesFab.animate().cancel()
+        binding.notesFab.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(230L)
+            .setInterpolator(OvershootInterpolator(0.9f))
+            .start()
+
+        notesAutoTuckHandler.postDelayed(notesAutoTuckRunnable, 4500L)
+    }
+
+    private fun tuckNotesFab(animated: Boolean) {
+        notesAutoTuckHandler.removeCallbacks(notesAutoTuckRunnable)
+        isNotesFabRevealed = false
+        val offset = notesTuckedOffsetPx()
+        binding.notesFab.animate().cancel()
+        binding.notesEdgeHandle.animate().cancel()
+
+        if (animated && binding.notesFab.isLaidOut) {
+            binding.notesFab.animate()
+                .translationX(offset)
+                .alpha(0f)
+                .setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+            binding.notesEdgeHandle.visibility = View.VISIBLE
+            binding.notesEdgeHandle.alpha = 0f
+            binding.notesEdgeHandle.translationX = 28f * resources.displayMetrics.density
+            binding.notesEdgeHandle.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(180L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        } else {
+            binding.notesFab.translationX = offset
+            binding.notesFab.alpha = 0f
+            binding.notesFab.visibility = View.VISIBLE
+            if (binding.ussdResponseContainer.visibility != View.VISIBLE) {
+                binding.notesEdgeHandle.visibility = View.VISIBLE
+                binding.notesEdgeHandle.alpha = 1f
+                binding.notesEdgeHandle.translationX = 0f
+            } else {
+                binding.notesEdgeHandle.visibility = View.GONE
+            }
         }
     }
 

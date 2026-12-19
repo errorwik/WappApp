@@ -436,6 +436,7 @@
     <!-- Phase 8: Agent Messaging & Self Chat -->
     <string name="menu_messages">Messages</string>
     <string name="fab_notes">Notes</string>
+    <string name="show_notes_button">Show Notes button</string>
     <string name="messages_title">Messages</string>
     <string name="messages_search_hint">Search notes, agents, or codes…</string>
     <string name="filter_msgs_all">All</string>
