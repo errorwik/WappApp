@@ -21,10 +21,12 @@ object WappNotificationHelper {
 
     const val CHANNEL_TRANSACTIONS = "wapp_transactions"
     const val CHANNEL_ALERTS = "wapp_alerts"
+    const val CHANNEL_MESSAGES = "wapp_messages"
 
     private const val PREFS_SETTINGS = "settings"
     const val KEY_NOTIFY_TX_RESULT = "notify_tx_result"
     const val KEY_NOTIFY_LIMIT_BREACH = "notify_limit_breach"
+    const val KEY_NOTIFY_MESSAGES = "notify_messages"
 
     fun hasNotificationPermission(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
@@ -64,7 +66,15 @@ object WappNotificationHelper {
             description = context.getString(R.string.notif_channel_alerts_desc)
         }
 
-        manager.createNotificationChannels(listOf(txChannel, alertsChannel))
+        val messagesChannel = NotificationChannel(
+            CHANNEL_MESSAGES,
+            context.getString(R.string.notif_channel_messages_name),
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = context.getString(R.string.notif_channel_messages_desc)
+        }
+
+        manager.createNotificationChannels(listOf(txChannel, alertsChannel, messagesChannel))
     }
 
     fun notifyTransactionOutcome(
@@ -156,6 +166,85 @@ object WappNotificationHelper {
 
         try {
             NotificationManagerCompat.from(context).notify(("limit_$type").hashCode(), notification)
+        } catch (_: SecurityException) {
+            // Ignored
+        }
+    }
+
+    fun isMessagesNotificationsEnabled(context: Context): Boolean {
+        return context.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_NOTIFY_MESSAGES, true)
+    }
+
+    fun notifyIncomingMessage(
+        context: Context,
+        conversationId: String,
+        senderName: String,
+        preview: String
+    ) {
+        if (!isMessagesNotificationsEnabled(context)) return
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+
+        val chatIntent = Intent(context, ChatActivity::class.java).apply {
+            putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversationId)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            ("msg_$conversationId").hashCode(),
+            chatIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+            .setSmallIcon(R.drawable.ic_chat)
+            .setContentTitle(senderName.ifBlank { context.getString(R.string.messages_title) })
+            .setContentText(preview.ifBlank { context.getString(R.string.notif_new_message_body) })
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(("msg_$conversationId").hashCode(), notification)
+        } catch (_: SecurityException) {
+            // Ignored
+        }
+    }
+
+    fun notifyAgentRequest(
+        context: Context,
+        requestId: String,
+        senderName: String
+    ) {
+        if (!isMessagesNotificationsEnabled(context)) return
+        if (!hasNotificationPermission(context)) return
+        ensureChannels(context)
+
+        val reqIntent = Intent(context, AddAgentActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            context,
+            ("req_$requestId").hashCode(),
+            reqIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notification = NotificationCompat.Builder(context, CHANNEL_MESSAGES)
+            .setSmallIcon(R.drawable.ic_person_add)
+            .setContentTitle(context.getString(R.string.notif_agent_request_title))
+            .setContentText(context.getString(R.string.notif_agent_request_body, senderName))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setContentIntent(pendingIntent)
+            .build()
+
+        try {
+            NotificationManagerCompat.from(context).notify(("req_$requestId").hashCode(), notification)
         } catch (_: SecurityException) {
             // Ignored
         }

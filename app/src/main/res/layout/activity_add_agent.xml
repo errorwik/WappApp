@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/addAgentRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/wapp_canvas"
+    android:fitsSystemWindows="true"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/topAppBar"
+        style="@style/Widget.Wapp.Toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:navigationContentDescription="@string/content_desc_back"
+        app:navigationIcon="@drawable/ic_arrow_back"
+        app:title="@string/add_agent_title" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/wapp_spacing_md"
+            android:paddingBottom="@dimen/wapp_spacing_lg">
+
+            <!-- Sign-in banner when offline/signed out -->
+            <LinearLayout
+                android:id="@+id/signInRequiredBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/wapp_spacing_md"
+                android:background="@color/wapp_status_pending_bg"
+                android:orientation="vertical"
+                android:padding="14dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/agent_signin_required"
+                    android:textColor="@color/wapp_status_pending"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- My Agent Code Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/card_large_surface_bg"
+                android:orientation="vertical"
+                android:padding="@dimen/wapp_spacing_md">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/my_agent_code_label"
+                    android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
+                    android:textColor="@color/wapp_text_secondary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/myAgentCodeText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="@font/plus_jakarta_sans"
+                    android:letterSpacing="0.06"
+                    android:textColor="@color/wapp_text_primary"
+                    android:textSize="26sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/my_agent_code_helper"
+                    android:textColor="@color/wapp_text_secondary"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/copyCodeButton"
+                        style="@style/Widget.Wapp.Button.Tonal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:text="@string/btn_copy_code"
+                        app:icon="@drawable/ic_copy" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/shareCodeButton"
+                        style="@style/Widget.Wapp.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/wapp_spacing_xs"
+                        android:layout_weight="1"
+                        android:text="@string/btn_share_code"
+                        app:icon="@drawable/ic_share" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Add Agent Form Card -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:background="@drawable/card_large_surface_bg"
+                android:orientation="vertical"
+                android:padding="@dimen/wapp_spacing_md">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/agentCodeInputLayout"
+                    style="@style/Widget.Wapp.TextInputLayout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/add_agent_input_label"
+                    app:placeholderText="@string/add_agent_input_hint">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/agentCodeEdit"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:imeOptions="actionSend"
+                        android:inputType="textEmailAddress|textNoSuggestions"
+                        android:maxLines="1"
+                        android:textColor="@color/wapp_text_primary"
+                        android:textSize="16sp" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:background="@drawable/bg_privacy_banner"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="12dp">
+
+                    <ImageView
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_lock_shield"
+                        app:tint="@color/wapp_blue_accent" />
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/add_agent_lock_notice"
+                        android:textColor="@color/wapp_blue_accent"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/sendRequestButton"
+                    style="@style/Widget.Wapp.Button.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/wapp_spacing_sm"
+                    android:text="@string/btn_send_request"
+                    app:icon="@drawable/ic_person_add" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_md"
+                android:layout_marginBottom="@dimen/wapp_spacing_sm"
+                android:text="@string/agent_requests_heading"
+                android:textAppearance="@style/TextAppearance.Wapp.SectionHeading"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="13sp" />
+
+            <LinearLayout
+                android:id="@+id/requestsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/emptyRequestsText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/wapp_spacing_sm"
+                android:gravity="center"
+                android:padding="@dimen/wapp_spacing_md"
+                android:text="@string/empty_requests"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="14sp"
+                android:visibility="gone" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

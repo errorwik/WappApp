@@ -407,5 +407,22 @@
                     android:text="@string/action_ok" />
             </LinearLayout>
         </LinearLayout>
+
+        <!-- Quick Self Chat Notes Pill FAB -->
+        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+            android:id="@+id/notes_fab"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="@dimen/wapp_spacing_md"
+            android:contentDescription="@string/self_chat_title"
+            android:fontFamily="@font/plus_jakarta_sans"
+            android:text="@string/fab_notes"
+            android:textAllCaps="false"
+            android:textColor="@color/wapp_text_primary"
+            android:textStyle="bold"
+            app:backgroundTint="@color/wapp_amber"
+            app:icon="@drawable/ic_bookmark"
+            app:iconTint="@color/wapp_text_primary" />
     </FrameLayout>
 </LinearLayout>

@@ -105,6 +105,19 @@
             android:name=".HelpGuideActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".MessagesActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ChatActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".AddAgentActivity"
+            android:exported="false" />
+
         <service
             android:name=".UssdAccessibilityService"
             android:exported="false"

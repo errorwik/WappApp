@@ -604,3 +604,218 @@ test("Phase 6 Business Sync: active members sync scoped data; outsiders & unauth
   );
 });
 
+test("Agent Messaging: directory blocks listing, mutual accept required, blocking halts DMs, self-chat works, PIN fields rejected", async () => {
+  const aliceDb = verifiedCtx(ALICE_UID, ALICE_EMAIL);
+  const bobDb = verifiedCtx(BOB_UID, BOB_EMAIL);
+  const outsiderDb = verifiedCtx("outsider_999", "outsider@wapp.gh");
+  const past = new Date(Date.now() - 5000);
+  const reqId = ALICE_UID < BOB_UID ? `${ALICE_UID}_${BOB_UID}` : `${BOB_UID}_${ALICE_UID}`;
+  const dmConvId = `dm_${reqId}`;
+  const selfConvId = `self_${ALICE_UID}`;
+
+  // 1. Agent Directory: exact get allowed, list denied, spoofing another UID denied
+  await assertSucceeds(
+    aliceDb.collection("agentDirectory").doc("WAPP-AL1C-01").set({
+      uid: ALICE_UID,
+      agentCode: "WAPP-AL1C-01",
+      displayName: "Alice Agent",
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertSucceeds(bobDb.collection("agentDirectory").doc("WAPP-AL1C-01").get());
+  await assertFails(bobDb.collection("agentDirectory").get());
+  await assertFails(
+    bobDb.collection("agentDirectory").doc("WAPP-FAKE-99").set({
+      uid: ALICE_UID,
+      agentCode: "WAPP-FAKE-99",
+      displayName: "Spoof",
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // 2. Self Chat: owner can create conversation and save text + PIN-free receipt; outsider denied
+  await assertSucceeds(
+    aliceDb.collection("conversations").doc(selfConvId).set({
+      kind: "SELF",
+      participants: [ALICE_UID],
+      lastSenderUid: ALICE_UID,
+      lastMessagePreview: "Float reminder",
+      lastMessageAtMillis: Date.now() - 1000,
+      messageCount: 1,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("conversations").doc(selfConvId).collection("messages").doc("m_self_1").set({
+      conversationId: selfConvId,
+      senderUid: ALICE_UID,
+      participants: [ALICE_UID],
+      messageType: "TEXT",
+      body: "Call 0244123456 for float",
+      clientSentAtMillis: Date.now() - 1000,
+      readByUids: [ALICE_UID],
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertFails(bobDb.collection("conversations").doc(selfConvId).get());
+  await assertFails(
+    bobDb.collection("conversations").doc(selfConvId).collection("messages").doc("m_self_1").get()
+  );
+
+  // 3. Direct chat MUST be denied BEFORE mutual acceptance
+  await assertFails(
+    aliceDb.collection("conversations").doc(dmConvId).set({
+      kind: "DIRECT",
+      participants: [ALICE_UID, BOB_UID],
+      requestId: reqId,
+      lastSenderUid: ALICE_UID,
+      lastMessagePreview: "Hello stranger",
+      lastMessageAtMillis: Date.now() - 1000,
+      messageCount: 1,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // 4. Alice sends connection request to Bob; Alice CANNOT self-accept
+  await assertSucceeds(
+    aliceDb.collection("agentRequests").doc(reqId).set({
+      fromUid: ALICE_UID,
+      toUid: BOB_UID,
+      fromName: "Alice Agent",
+      toName: "Bob Agent",
+      fromCode: "WAPP-AL1C-01",
+      participants: [ALICE_UID, BOB_UID],
+      status: "PENDING",
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertFails(
+    aliceDb.collection("agentRequests").doc(reqId).update({
+      status: "ACCEPTED",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  // Outsider cannot read request
+  await assertFails(outsiderDb.collection("agentRequests").doc(reqId).get());
+
+  // 5. Bob accepts request -> direct conversation + messages succeed
+  await assertSucceeds(
+    bobDb.collection("agentRequests").doc(reqId).update({
+      status: "ACCEPTED",
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("conversations").doc(dmConvId).set({
+      kind: "DIRECT",
+      participants: [ALICE_UID, BOB_UID],
+      requestId: reqId,
+      lastSenderUid: ALICE_UID,
+      lastMessagePreview: "Sent receipt",
+      lastMessageAtMillis: Date.now() - 400,
+      messageCount: 1,
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("conversations").doc(dmConvId).collection("messages").doc("m_dm_1").set({
+      conversationId: dmConvId,
+      senderUid: ALICE_UID,
+      participants: [ALICE_UID, BOB_UID],
+      requestId: reqId,
+      messageType: "RECEIPT",
+      body: "Cash In GHS 250.00",
+      receiptTxId: "tx_123",
+      receiptType: "Cash In",
+      receiptNumber: "0244123456",
+      receiptAmountPesewas: 25000,
+      receiptStatus: "SUCCESS",
+      receiptReference: "MTN-884102",
+      clientSentAtMillis: Date.now() - 400,
+      readByUids: [ALICE_UID],
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // Scoped query succeeds for participant; outsider denied on list and get
+  await assertSucceeds(
+    bobDb.collection("conversations").doc(dmConvId).collection("messages").where("participants", "array-contains", BOB_UID).get()
+  );
+  await assertFails(
+    outsiderDb.collection("conversations").doc(dmConvId).collection("messages").where("participants", "array-contains", "outsider_999").get()
+  );
+  await assertFails(
+    outsiderDb.collection("conversations").doc(dmConvId).collection("messages").where("participants", "array-contains", BOB_UID).get()
+  );
+  await assertFails(
+    outsiderDb.collection("conversations").doc(dmConvId).collection("messages").doc("m_dm_1").get()
+  );
+
+  // Forbidden PIN field on message strictly rejected
+  await assertFails(
+    aliceDb.collection("conversations").doc(dmConvId).collection("messages").doc("m_pin").set({
+      conversationId: dmConvId,
+      senderUid: ALICE_UID,
+      participants: [ALICE_UID, BOB_UID],
+      requestId: reqId,
+      messageType: "TEXT",
+      body: "My PIN",
+      pin: "1234",
+      clientSentAtMillis: Date.now() - 300,
+      readByUids: [ALICE_UID],
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+
+  // Message body cannot be altered; read receipt update allowed
+  await assertFails(
+    bobDb.collection("conversations").doc(dmConvId).collection("messages").doc("m_dm_1").update({
+      body: "Tampered GHS 9999",
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+  await assertSucceeds(
+    bobDb.collection("conversations").doc(dmConvId).collection("messages").doc("m_dm_1").update({
+      readByUids: [ALICE_UID, BOB_UID],
+      updatedAt: new Date(Date.now() - 200),
+    })
+  );
+
+  // 6. Bob blocks Alice -> Alice can no longer send messages or unblock herself
+  await assertSucceeds(
+    bobDb.collection("agentRequests").doc(reqId).update({
+      status: "BLOCKED",
+      blockedByUid: BOB_UID,
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("agentRequests").doc(reqId).update({
+      status: "ACCEPTED",
+      updatedAt: new Date(Date.now() - 50),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("conversations").doc(dmConvId).collection("messages").doc("m_blocked").set({
+      conversationId: dmConvId,
+      senderUid: ALICE_UID,
+      participants: [ALICE_UID, BOB_UID],
+      requestId: reqId,
+      messageType: "TEXT",
+      body: "Should be blocked",
+      clientSentAtMillis: Date.now() - 50,
+      readByUids: [ALICE_UID],
+      createdAt: past,
+      updatedAt: past,
+    })
+  );
+});

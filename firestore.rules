@@ -536,5 +536,305 @@ service cloud.firestore {
                        isValidId(inviteId) &&
                        isBusinessAdmin(existing().businessId);
     }
+
+    // --- 4. AGENT MESSAGING (SELF CHAT + MUTUAL ADD-FIRST GATE) ---
+    function isValidPairOrConvId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 280 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAgentCode(code) {
+      return code is string && code.matches('^WAPP-[A-Z0-9]{4}-[A-Z0-9]{2}$');
+    }
+
+    function isValidSha256Hex(h) {
+      return h is string && h.matches('^[a-f0-9]{64}$');
+    }
+
+    function isSortedPairId(reqId, uidA, uidB) {
+      return (uidA < uidB && reqId == uidA + '_' + uidB) ||
+             (uidB < uidA && reqId == uidB + '_' + uidA);
+    }
+
+    function isApprovedDirectPair(reqId) {
+      return isSignedIn() &&
+             isValidPairOrConvId(reqId) &&
+             exists(/databases/$(database)/documents/agentRequests/$(reqId)) &&
+             get(/databases/$(database)/documents/agentRequests/$(reqId)).data.status == 'ACCEPTED' &&
+             request.auth.uid in get(/databases/$(database)/documents/agentRequests/$(reqId)).data.participants;
+    }
+
+    function isValidAgentDirectoryEntry(data, code) {
+      return data.keys().hasAll(['uid', 'agentCode', 'displayName', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'agentCode', 'displayName', 'createdAt', 'updatedAt']) &&
+             isValidId(data.uid) &&
+             isValidAgentCode(data.agentCode) &&
+             data.agentCode == code &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidAgentEmailIndex(data) {
+      return data.keys().hasAll(['uid', 'agentCode', 'displayName', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['uid', 'agentCode', 'displayName', 'createdAt', 'updatedAt']) &&
+             isValidId(data.uid) &&
+             isValidAgentCode(data.agentCode) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidAgentRequest(data, reqId) {
+      return data.keys().hasAll(['fromUid', 'toUid', 'fromName', 'toName', 'participants', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['fromUid', 'toUid', 'fromName', 'toName', 'fromCode', 'toCode', 'participants', 'status', 'blockedByUid', 'createdAt', 'updatedAt']) &&
+             isValidId(data.fromUid) &&
+             isValidId(data.toUid) &&
+             data.fromUid != data.toUid &&
+             isSortedPairId(reqId, data.fromUid, data.toUid) &&
+             data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 100 &&
+             data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 100 &&
+             (!('fromCode' in data) || isValidAgentCode(data.fromCode)) &&
+             (!('toCode' in data) || isValidAgentCode(data.toCode)) &&
+             data.participants is list &&
+             data.participants.size() == 2 &&
+             data.participants.hasAll([data.fromUid, data.toUid]) &&
+             data.status in ['PENDING', 'ACCEPTED', 'DECLINED', 'BLOCKED'] &&
+             (!('blockedByUid' in data) || (data.status == 'BLOCKED' && data.blockedByUid in data.participants)) &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    function isValidConversation(data, convId) {
+      return data.keys().hasAll(['kind', 'participants', 'lastSenderUid', 'lastMessagePreview', 'lastMessageAtMillis', 'messageCount', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['kind', 'participants', 'requestId', 'lastSenderUid', 'lastMessagePreview', 'lastMessageAtMillis', 'messageCount', 'createdAt', 'updatedAt']) &&
+             data.kind in ['SELF', 'DIRECT'] &&
+             data.participants is list &&
+             isValidId(data.lastSenderUid) &&
+             data.lastMessagePreview is string && data.lastMessagePreview.size() <= 200 &&
+             data.lastMessageAtMillis is int && data.lastMessageAtMillis >= 0 &&
+             data.messageCount is int && data.messageCount >= 0 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt) &&
+             (
+               (data.kind == 'SELF' &&
+                convId == 'self_' + request.auth.uid &&
+                data.participants.size() == 1 &&
+                data.participants[0] == request.auth.uid &&
+                !('requestId' in data)) ||
+               (data.kind == 'DIRECT' &&
+                data.participants.size() == 2 &&
+                ('requestId' in data) &&
+                convId == 'dm_' + data.requestId &&
+                isApprovedDirectPair(data.requestId) &&
+                data.participants.hasAll(get(/databases/$(database)/documents/agentRequests/$(data.requestId)).data.participants))
+             );
+    }
+
+    function isValidConversationMessage(data, convId) {
+      return data.keys().hasAll(['conversationId', 'senderUid', 'participants', 'messageType', 'body', 'clientSentAtMillis', 'readByUids', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['conversationId', 'senderUid', 'participants', 'requestId', 'messageType', 'body', 'receiptTxId', 'receiptType', 'receiptNumber', 'receiptAmountPesewas', 'receiptStatus', 'receiptReference', 'clientSentAtMillis', 'readByUids', 'createdAt', 'updatedAt']) &&
+             data.conversationId == convId &&
+             isValidId(data.senderUid) &&
+             data.participants is list && data.participants.size() >= 1 && data.participants.size() <= 2 &&
+             data.messageType in ['TEXT', 'RECEIPT'] &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 1500 &&
+             (!('receiptTxId' in data) || (data.receiptTxId is string && data.receiptTxId.size() <= 128)) &&
+             (!('receiptType' in data) || (data.receiptType is string && data.receiptType.size() <= 60)) &&
+             (!('receiptNumber' in data) || (data.receiptNumber is string && data.receiptNumber.size() <= 40)) &&
+             (!('receiptAmountPesewas' in data) || (data.receiptAmountPesewas is int && data.receiptAmountPesewas >= 0)) &&
+             (!('receiptStatus' in data) || data.receiptStatus in ['PENDING', 'PROCESSING', 'SUCCESS', 'FAILED', 'CANCELLED', 'UNKNOWN']) &&
+             (!('receiptReference' in data) || (data.receiptReference is string && data.receiptReference.size() <= 80)) &&
+             data.clientSentAtMillis is int && data.clientSentAtMillis > 0 &&
+             data.readByUids is list && data.readByUids.size() >= 1 && data.readByUids.size() <= 2 &&
+             isTimestampValid(data.createdAt) &&
+             isTimestampValid(data.updatedAt);
+    }
+
+    // Exact code lookup only (listing strictly denied to block scraping)
+    match /agentDirectory/{agentCode} {
+      allow get: if isSignedIn() && isValidAgentCode(agentCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidAgentCode(agentCode) &&
+                       isValidAgentDirectoryEntry(incoming(), agentCode) &&
+                       incoming().uid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidAgentCode(agentCode) &&
+                       isValidAgentDirectoryEntry(incoming(), agentCode) &&
+                       existing().uid == request.auth.uid &&
+                       incoming().uid == existing().uid &&
+                       incoming().agentCode == existing().agentCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // Exact SHA-256 email hash lookup only (no plaintext email, no listing)
+    match /agentEmailIndex/{emailHash} {
+      allow get: if isSignedIn() && isValidSha256Hex(emailHash);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidSha256Hex(emailHash) &&
+                       isValidAgentEmailIndex(incoming()) &&
+                       incoming().uid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidSha256Hex(emailHash) &&
+                       isValidAgentEmailIndex(incoming()) &&
+                       existing().uid == request.auth.uid &&
+                       incoming().uid == existing().uid &&
+                       incoming().agentCode == existing().agentCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // Deterministic mutual add-first requests & blocks
+    match /agentRequests/{requestId} {
+      allow get: if isSignedIn() &&
+                    isValidPairOrConvId(requestId) &&
+                    request.auth.uid in existing().participants;
+
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if isSignedIn() &&
+                       isValidPairOrConvId(requestId) &&
+                       isValidAgentRequest(incoming(), requestId) &&
+                       incoming().fromUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       !('blockedByUid' in incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidPairOrConvId(requestId) &&
+                       isValidAgentRequest(incoming(), requestId) &&
+                       request.auth.uid in existing().participants &&
+                       incoming().participants == existing().participants &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Recipient accepts PENDING request
+                         (existing().status == 'PENDING' &&
+                          incoming().status == 'ACCEPTED' &&
+                          existing().toUid == request.auth.uid &&
+                          incoming().fromUid == existing().fromUid &&
+                          incoming().toUid == existing().toUid &&
+                          !('blockedByUid' in incoming())) ||
+                         // Either participant declines/cancels PENDING request
+                         (existing().status == 'PENDING' &&
+                          incoming().status == 'DECLINED' &&
+                          incoming().fromUid == existing().fromUid &&
+                          incoming().toUid == existing().toUid &&
+                          !('blockedByUid' in incoming())) ||
+                         // Either participant blocks (immediately cuts off messaging)
+                         (incoming().status == 'BLOCKED' &&
+                          incoming().blockedByUid == request.auth.uid &&
+                          incoming().fromUid == existing().fromUid &&
+                          incoming().toUid == existing().toUid) ||
+                         // Only blocker can unblock (returns to DECLINED, never directly ACCEPTED)
+                         (existing().status == 'BLOCKED' &&
+                          existing().blockedByUid == request.auth.uid &&
+                          incoming().status == 'DECLINED' &&
+                          !('blockedByUid' in incoming()) &&
+                          incoming().fromUid == existing().fromUid &&
+                          incoming().toUid == existing().toUid) ||
+                         // Re-request after DECLINED (allows swapping requester to current user)
+                         (existing().status == 'DECLINED' &&
+                          incoming().status == 'PENDING' &&
+                          incoming().fromUid == request.auth.uid &&
+                          incoming().toUid in existing().participants &&
+                          !('blockedByUid' in incoming()))
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidPairOrConvId(requestId) &&
+                       request.auth.uid in existing().participants &&
+                       existing().status in ['PENDING', 'DECLINED'];
+    }
+
+    // Conversations (self notes or mutually ACCEPTED direct chats only)
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() &&
+                    isValidPairOrConvId(conversationId) &&
+                    request.auth.uid in existing().participants;
+
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if isSignedIn() &&
+                       isValidPairOrConvId(conversationId) &&
+                       isValidConversation(incoming(), conversationId) &&
+                       incoming().lastSenderUid == request.auth.uid;
+
+      allow update: if isSignedIn() &&
+                       isValidPairOrConvId(conversationId) &&
+                       isValidConversation(incoming(), conversationId) &&
+                       request.auth.uid in existing().participants &&
+                       incoming().kind == existing().kind &&
+                       incoming().participants == existing().participants &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().lastSenderUid == request.auth.uid &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastSenderUid', 'lastMessagePreview', 'lastMessageAtMillis', 'messageCount', 'updatedAt']);
+
+      allow delete: if isSignedIn() &&
+                       conversationId == 'self_' + request.auth.uid &&
+                       existing().kind == 'SELF';
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() &&
+                      isValidPairOrConvId(conversationId) &&
+                      isValidId(messageId) &&
+                      request.auth.uid in existing().participants;
+
+        allow list: if isSignedIn() &&
+                       isValidPairOrConvId(conversationId) &&
+                       request.auth.uid in resource.data.participants &&
+                       request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+
+        allow create: if isSignedIn() &&
+                         isValidPairOrConvId(conversationId) &&
+                         isValidId(messageId) &&
+                         isValidConversationMessage(incoming(), conversationId) &&
+                         incoming().senderUid == request.auth.uid &&
+                         request.auth.uid in incoming().participants &&
+                         incoming().readByUids == [request.auth.uid] &&
+                         (
+                           (conversationId == 'self_' + request.auth.uid &&
+                            incoming().participants.size() == 1 &&
+                            incoming().participants[0] == request.auth.uid &&
+                            !('requestId' in incoming())) ||
+                           ('requestId' in incoming() &&
+                            conversationId == 'dm_' + incoming().requestId &&
+                            isApprovedDirectPair(incoming().requestId) &&
+                            incoming().participants.size() == 2 &&
+                            incoming().participants.hasAll(get(/databases/$(database)/documents/agentRequests/$(incoming().requestId)).data.participants))
+                         );
+
+        // Messages are immutable except marking read receipts
+        allow update: if isSignedIn() &&
+                         isValidPairOrConvId(conversationId) &&
+                         isValidId(messageId) &&
+                         request.auth.uid in existing().participants &&
+                         incoming().conversationId == existing().conversationId &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().participants == existing().participants &&
+                         incoming().messageType == existing().messageType &&
+                         incoming().body == existing().body &&
+                         incoming().createdAt == existing().createdAt &&
+                         isTimestampValid(incoming().updatedAt) &&
+                         incoming().readByUids is list &&
+                         incoming().readByUids.size() <= 2 &&
+                         incoming().readByUids.hasAll(existing().readByUids) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readByUids', 'updatedAt']);
+
+        allow delete: if isSignedIn() &&
+                         isValidPairOrConvId(conversationId) &&
+                         isValidId(messageId) &&
+                         (conversationId == 'self_' + request.auth.uid ||
+                          existing().senderUid == request.auth.uid);
+      }
+    }
   }
 }

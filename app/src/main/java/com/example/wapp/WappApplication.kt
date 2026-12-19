@@ -12,6 +12,7 @@ import com.example.wapp.data.remote.AuthRepository
 import com.example.wapp.data.remote.BusinessRepository
 import com.example.wapp.data.remote.CloudSyncRepository
 import com.example.wapp.data.remote.GoogleDriveBackupService
+import com.example.wapp.data.remote.MessageRepository
 import com.example.wapp.data.repository.ContactRepository
 import com.example.wapp.data.repository.LimitRepository
 import com.example.wapp.data.repository.TransactionRepository
@@ -134,6 +135,23 @@ class AppContainer(context: Context) {
             backupRecordDao = database.backupRecordDao(),
             sessionPrefs = sessionPrefs,
             auth = firebaseAuth
+        )
+    }
+
+    val messageRepository: MessageRepository by lazy {
+        MessageRepository(
+            appContext = appContext,
+            messageDao = database.messageDao(),
+            db = firestore,
+            auth = firebaseAuth,
+            displayNameProvider = {
+                sessionPrefs.getCachedSession()?.fullName?.takeIf { it.isNotBlank() }
+                    ?: firebaseAuth?.currentUser?.displayName.orEmpty()
+            },
+            emailProvider = {
+                sessionPrefs.getCachedSession()?.email?.takeIf { it.isNotBlank() }
+                    ?: firebaseAuth?.currentUser?.email.orEmpty()
+            }
         )
     }
 }

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/wapp_surface"
+    android:orientation="vertical"
+    android:padding="@dimen/wapp_spacing_md">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="@font/plus_jakarta_sans"
+        android:text="@string/pick_receipt_title"
+        android:textColor="@color/wapp_text_primary"
+        android:textSize="18sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/pick_receipt_subtitle"
+        android:textColor="@color/wapp_text_secondary"
+        android:textSize="13sp" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/receiptPickerRecyclerView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_sm"
+        android:maxHeight="360dp"
+        android:scrollbars="vertical" />
+
+    <TextView
+        android:id="@+id/emptyPickerText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginVertical="@dimen/wapp_spacing_lg"
+        android:gravity="center"
+        android:text="@string/pick_receipt_empty"
+        android:textColor="@color/wapp_text_secondary"
+        android:textSize="14sp"
+        android:visibility="gone" />
+</LinearLayout>

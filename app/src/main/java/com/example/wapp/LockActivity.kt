@@ -194,6 +194,7 @@ class LockActivity : AppCompatActivity() {
             .setMessage(R.string.forgot_passcode_message)
             .setPositiveButton(R.string.btn_sign_out) { _, _ ->
                 lifecycleScope.launch {
+                    app.container.messageRepository.stopListeners()
                     app.container.appLockManager.clearOnSignOut()
                     app.container.authRepository.signOut(this@LockActivity)
                     startActivity(Intent(this@LockActivity, LoginActivity::class.java).apply {

@@ -313,6 +313,92 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["businessId", "actorUid", "action", "targetType", "targetId", "previousValue", "newValue", "note", "timestampMillis", "createdAt"]
+    },
+    "AgentDirectoryEntry": {
+      "title": "AgentDirectoryEntry",
+      "description": "Exact-code lookup entry for connecting agents without allowing user listing or exposing emails.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "agentCode": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "agentCode", "displayName", "createdAt", "updatedAt"]
+    },
+    "AgentEmailIndexEntry": {
+      "title": "AgentEmailIndexEntry",
+      "description": "SHA-256 email hash exact lookup entry (no plaintext email, no listing).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "agentCode": { "type": "string" },
+        "displayName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "agentCode", "displayName", "createdAt", "updatedAt"]
+    },
+    "AgentRequest": {
+      "title": "AgentRequest",
+      "description": "Mutual add-first connection record gating agent-to-agent messaging.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "toUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "toName": { "type": "string" },
+        "fromCode": { "type": "string" },
+        "toCode": { "type": "string" },
+        "participants": { "type": "array" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED", "BLOCKED"] },
+        "blockedByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "fromName", "toName", "participants", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Self-chat or mutually approved direct agent conversation metadata.",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "enum": ["SELF", "DIRECT"] },
+        "participants": { "type": "array" },
+        "requestId": { "type": "string" },
+        "lastSenderUid": { "type": "string" },
+        "lastMessagePreview": { "type": "string" },
+        "lastMessageAtMillis": { "type": "integer" },
+        "messageCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["kind", "participants", "lastSenderUid", "lastMessagePreview", "lastMessageAtMillis", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ConversationMessage": {
+      "title": "ConversationMessage",
+      "description": "Immutable chat message or PIN-free receipt card inside a self or approved direct thread.",
+      "type": "object",
+      "properties": {
+        "conversationId": { "type": "string" },
+        "senderUid": { "type": "string" },
+        "participants": { "type": "array" },
+        "requestId": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["TEXT", "RECEIPT"] },
+        "body": { "type": "string" },
+        "receiptTxId": { "type": "string" },
+        "receiptType": { "type": "string" },
+        "receiptNumber": { "type": "string" },
+        "receiptAmountPesewas": { "type": "integer" },
+        "receiptStatus": { "type": "string", "enum": ["PENDING", "PROCESSING", "SUCCESS", "FAILED", "CANCELLED", "UNKNOWN"] },
+        "receiptReference": { "type": "string" },
+        "clientSentAtMillis": { "type": "integer" },
+        "readByUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["conversationId", "senderUid", "participants", "messageType", "body", "clientSentAtMillis", "readByUids", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -355,6 +441,26 @@
     "/invites/{inviteId}": {
       "schema": { "$ref": "#/entities/BusinessInvite" },
       "description": "Email-targeted business operator invitations."
+    },
+    "/agentDirectory/{agentCode}": {
+      "schema": { "$ref": "#/entities/AgentDirectoryEntry" },
+      "description": "Exact-match agent code lookup (no listing, no email PII)."
+    },
+    "/agentEmailIndex/{emailHash}": {
+      "schema": { "$ref": "#/entities/AgentEmailIndexEntry" },
+      "description": "Exact SHA-256 email lookup index (no listing, no plaintext email)."
+    },
+    "/agentRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/AgentRequest" },
+      "description": "Deterministic mutual connection/block record per pair of agents."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Self notes and mutually approved direct agent conversations."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ConversationMessage" },
+      "description": "Immutable messages and PIN-free transaction receipt cards."
     }
   }
 }

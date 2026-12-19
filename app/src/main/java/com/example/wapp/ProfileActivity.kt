@@ -197,6 +197,7 @@ class ProfileActivity : AppCompatActivity() {
 
     private fun performSignOut() {
         lifecycleScope.launch {
+            app.container.messageRepository.stopListeners()
             app.container.appLockManager.clearOnSignOut()
             app.container.authRepository.signOut(this@ProfileActivity)
             redirectToLogin()

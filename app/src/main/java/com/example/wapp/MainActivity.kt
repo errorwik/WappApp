@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             binding.ussdResponseText.text = response
             binding.ussdResponseContainer.visibility = View.VISIBLE
+            binding.notesFab.visibility = View.GONE
             binding.ussdCancelButton.visibility = View.GONE
             binding.ussdOkButton.visibility = View.VISIBLE
             ussdViewModel.postResponse(response)
@@ -122,6 +123,7 @@ class MainActivity : AppCompatActivity() {
         setupButtonActions()
         setupTopAppBarMenu()
         observeUssdEngineState()
+        observeMessagesBadge()
         if (!app.container.appLockManager.isLocked.value) {
             startupPromptsChecked = true
             promptAccessibilityIfNeeded()
@@ -329,9 +331,32 @@ class MainActivity : AppCompatActivity() {
         UssdEventBus.subscribe(ussdResponseListener)
         binding.ussdOkButton.setOnClickListener {
             binding.ussdResponseContainer.visibility = View.GONE
+            binding.notesFab.visibility = View.VISIBLE
         }
         binding.ussdCancelButton.setOnClickListener {
             UssdAccessibilityService.cancelSession()
+        }
+    }
+
+    private fun observeMessagesBadge() {
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            app.container.messageRepository.ensureSelfConversationExists()
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                app.container.messageRepository.startInboxListeners()
+                combine(
+                    app.container.messageRepository.observeTotalUnreadCount(),
+                    app.container.messageRepository.observePendingIncomingRequestCount()
+                ) { unread, pending -> unread + pending }
+                    .collect { total ->
+                        val item = binding.topAppBar.menu.findItem(R.id.action_messages)
+                        item?.title = if (total > 0) {
+                            "${getString(R.string.menu_messages)} ($total)"
+                        } else {
+                            getString(R.string.menu_messages)
+                        }
+                    }
+            }
         }
     }
 
@@ -343,15 +368,20 @@ class MainActivity : AppCompatActivity() {
                         UssdEngineState.IDLE -> {
                             binding.ussdStatusText.visibility = View.GONE
                             binding.ussdCancelButton.visibility = View.GONE
+                            if (binding.ussdResponseContainer.visibility != View.VISIBLE) {
+                                binding.notesFab.visibility = View.VISIBLE
+                            }
                         }
                         UssdEngineState.FINISHED -> {
                             binding.ussdStatusText.visibility = View.VISIBLE
                             binding.ussdStatusText.text = snapshot.message
                             binding.ussdCancelButton.visibility = View.GONE
                             binding.ussdOkButton.visibility = View.VISIBLE
+                            binding.notesFab.visibility = View.GONE
                         }
                         else -> {
                             binding.ussdResponseContainer.visibility = View.VISIBLE
+                            binding.notesFab.visibility = View.GONE
                             binding.ussdStatusText.visibility = View.VISIBLE
                             binding.ussdStatusText.text = snapshot.message
                             binding.ussdResponseText.text = snapshot.message
@@ -444,6 +474,16 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, CustomUssdActivity::class.java))
             }
         }
+        binding.notesFab.setOnClickListener {
+            startActivity(
+                Intent(this, ChatActivity::class.java).apply {
+                    putExtra(
+                        ChatActivity.EXTRA_CONVERSATION_ID,
+                        app.container.messageRepository.activeSelfConversationId()
+                    )
+                }
+            )
+        }
     }
 
     private fun isRapidDuplicateTap(): Boolean {
@@ -468,6 +508,10 @@ class MainActivity : AppCompatActivity() {
     private fun setupTopAppBarMenu() {
         binding.topAppBar.setOnMenuItemClickListener { menuItem ->
             when (menuItem.itemId) {
+                R.id.action_messages -> {
+                    startActivity(Intent(this, MessagesActivity::class.java))
+                    true
+                }
                 R.id.action_history -> {
                     if (canPerformAction { it.permissions.canViewHistory }) {
                         startActivity(Intent(this, TransactionHistoryActivity::class.java))

@@ -14,16 +14,20 @@ import com.example.wapp.data.local.dao.BusinessDao
 import com.example.wapp.data.local.dao.ContactDao
 import com.example.wapp.data.local.dao.LimitDao
 import com.example.wapp.data.local.dao.MembershipDao
+import com.example.wapp.data.local.dao.MessageDao
 import com.example.wapp.data.local.dao.TransactionDao
 import com.example.wapp.data.local.dao.TransactionResponseDao
 import com.example.wapp.data.local.dao.UserDao
 import com.example.wapp.data.local.dao.WorkflowDao
+import com.example.wapp.data.local.entity.AgentConnectionEntity
 import com.example.wapp.data.local.entity.AppSettingsEntity
 import com.example.wapp.data.local.entity.AuditLogEntity
 import com.example.wapp.data.local.entity.BackupRecordEntity
 import com.example.wapp.data.local.entity.BusinessEntity
 import com.example.wapp.data.local.entity.ContactEntity
+import com.example.wapp.data.local.entity.ConversationEntity
 import com.example.wapp.data.local.entity.MembershipEntity
+import com.example.wapp.data.local.entity.MessageEntity
 import com.example.wapp.data.local.entity.TransactionEntity
 import com.example.wapp.data.local.entity.TransactionLimitEntity
 import com.example.wapp.data.local.entity.TransactionResponseEntity
@@ -42,9 +46,12 @@ import com.example.wapp.data.local.entity.WorkflowEntity
         TransactionLimitEntity::class,
         AppSettingsEntity::class,
         AuditLogEntity::class,
-        BackupRecordEntity::class
+        BackupRecordEntity::class,
+        AgentConnectionEntity::class,
+        ConversationEntity::class,
+        MessageEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 @TypeConverters(WappConverters::class)
@@ -61,6 +68,7 @@ abstract class WappDatabase : RoomDatabase() {
     abstract fun membershipDao(): MembershipDao
     abstract fun auditLogDao(): AuditLogDao
     abstract fun backupRecordDao(): BackupRecordDao
+    abstract fun messageDao(): MessageDao
 
     companion object {
         const val DATABASE_NAME = "wapp.db"
@@ -164,6 +172,33 @@ abstract class WappDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds agent messaging tables: agent_connections, conversations, and messages.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `agent_connections` (`requestId` TEXT NOT NULL, `fromUid` TEXT NOT NULL, `toUid` TEXT NOT NULL, `peerUid` TEXT NOT NULL, `peerName` TEXT NOT NULL, `peerCode` TEXT NOT NULL, `status` TEXT NOT NULL, `blockedByUid` TEXT NOT NULL, `incoming` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, `syncState` TEXT NOT NULL, PRIMARY KEY(`requestId`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_agent_connections_peerUid` ON `agent_connections` (`peerUid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_agent_connections_status` ON `agent_connections` (`status`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `conversations` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `requestId` TEXT NOT NULL, `peerUid` TEXT NOT NULL, `title` TEXT NOT NULL, `subtitle` TEXT NOT NULL, `peerCode` TEXT NOT NULL, `lastSenderUid` TEXT NOT NULL, `lastMessagePreview` TEXT NOT NULL, `lastMessageAtMillis` INTEGER NOT NULL, `unreadCount` INTEGER NOT NULL, `pinned` INTEGER NOT NULL, `status` TEXT NOT NULL, `blockedByUid` TEXT NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_conversations_kind` ON `conversations` (`kind`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_conversations_pinned` ON `conversations` (`pinned`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_conversations_lastMessageAtMillis` ON `conversations` (`lastMessageAtMillis`)")
+
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `messages` (`id` TEXT NOT NULL, `conversationId` TEXT NOT NULL, `senderUid` TEXT NOT NULL, `messageType` TEXT NOT NULL, `body` TEXT NOT NULL, `receiptTxId` TEXT NOT NULL, `receiptType` TEXT NOT NULL, `receiptNumber` TEXT NOT NULL, `receiptAmountPesewas` INTEGER NOT NULL, `receiptStatus` TEXT NOT NULL, `receiptReference` TEXT NOT NULL, `clientSentAtMillis` INTEGER NOT NULL, `isRead` INTEGER NOT NULL, `readByPeer` INTEGER NOT NULL, `syncState` TEXT NOT NULL, `createdAtMillis` INTEGER NOT NULL, `updatedAtMillis` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_conversationId` ON `messages` (`conversationId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_conversationId_clientSentAtMillis` ON `messages` (`conversationId`, `clientSentAtMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_syncState` ON `messages` (`syncState`)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: WappDatabase? = null
 
@@ -175,7 +210,7 @@ abstract class WappDatabase : RoomDatabase() {
                     DATABASE_NAME
                 )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(true)
                     .fallbackToDestructiveMigrationOnDowngrade(true)
                     .build()

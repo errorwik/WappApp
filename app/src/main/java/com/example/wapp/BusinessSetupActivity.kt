@@ -127,6 +127,7 @@ class BusinessSetupActivity : AppCompatActivity() {
 
     private fun signOut() {
         lifecycleScope.launch {
+            app.container.messageRepository.stopListeners()
             app.container.appLockManager.clearOnSignOut()
             app.container.authRepository.signOut(this@BusinessSetupActivity)
             redirectToLogin()
