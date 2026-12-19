@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
     private val ussdResponseListener: (String) -> Unit = { response ->
         runOnUiThread {
             binding.ussdResponseText.text = response
+            binding.ussdResponseText.visibility = View.VISIBLE
             binding.ussdResponseContainer.visibility = View.VISIBLE
             binding.notesFab.visibility = View.GONE
             binding.ussdCancelButton.visibility = View.GONE
@@ -397,7 +398,7 @@ class MainActivity : AppCompatActivity() {
                             binding.notesFab.visibility = View.GONE
                             binding.ussdStatusText.visibility = View.VISIBLE
                             binding.ussdStatusText.text = snapshot.message
-                            binding.ussdResponseText.text = snapshot.message
+                            binding.ussdResponseText.visibility = View.GONE
                             binding.ussdCancelButton.visibility = View.VISIBLE
                             binding.ussdOkButton.visibility = View.GONE
                         }
@@ -432,12 +433,6 @@ class MainActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
-
-        binding.portedCheck.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked) {
-                Toast.makeText(this, getString(R.string.ported_note), Toast.LENGTH_SHORT).show()
-            }
-        }
 
         binding.clearButton.setOnClickListener {
             binding.amountEdit.text?.clear()
@@ -487,6 +482,7 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(this, CustomUssdActivity::class.java))
             }
         }
+        binding.notesFab.shrink()
         binding.notesFab.setOnClickListener {
             startActivity(
                 Intent(this, ChatActivity::class.java).apply {
@@ -885,11 +881,7 @@ class MainActivity : AppCompatActivity() {
                 transactionType = type,
                 recipientNumber = number,
                 amountPesewas = amountPesewas,
-                onStepAudit = { txId, stepIndex, stepType, promptText, selection ->
-                    if (txId != null) {
-                        txRepo.recordPromptStep(txId, stepIndex, stepType, promptText, selection)
-                    }
-                },
+                onStepAudit = null,
                 onFinished = { txId, finalStatus, finalResponse ->
                     if (txId != null) {
                         lifecycleScope.launch {

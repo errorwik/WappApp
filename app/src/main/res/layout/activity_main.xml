@@ -399,7 +399,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:gravity="center_vertical"
+                        android:gravity="end|center_vertical"
                         android:orientation="horizontal">
 
                         <com.google.android.material.checkbox.MaterialCheckBox
@@ -411,6 +411,7 @@
                             android:text="@string/check_ported"
                             android:textColor="@color/wapp_text_primary"
                             android:textSize="13sp"
+                            android:visibility="gone"
                             app:buttonTint="@color/wapp_amber_dark" />
 
                         <com.google.android.material.button.MaterialButton
@@ -656,22 +657,27 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- Quick Self Chat Notes Pill FAB -->
+        <!-- Compact Corner Self Chat Notes FAB -->
         <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
             android:id="@+id/notes_fab"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
-            android:layout_margin="@dimen/wapp_spacing_md"
+            android:layout_margin="12dp"
+            android:alpha="0.85"
             android:contentDescription="@string/self_chat_title"
             android:fontFamily="@font/plus_jakarta_sans"
             android:text="@string/fab_notes"
             android:textAllCaps="false"
             android:textColor="@color/wapp_text_primary"
             android:textStyle="bold"
-            app:backgroundTint="@color/wapp_amber"
-            app:elevation="4dp"
+            app:backgroundTint="@color/wapp_amber_subtle"
+            app:collapsedSize="48dp"
+            app:elevation="2dp"
             app:icon="@drawable/ic_bookmark"
-            app:iconTint="@color/wapp_text_primary" />
+            app:iconPadding="0dp"
+            app:iconTint="@color/wapp_text_primary"
+            app:strokeColor="@color/wapp_amber"
+            app:strokeWidth="1dp" />
     </FrameLayout>
 </LinearLayout>
