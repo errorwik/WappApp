@@ -496,7 +496,6 @@ class MainActivity : AppCompatActivity() {
             binding.phoneEdit.text?.clear()
             binding.amountInputLayout.error = null
             binding.phoneInputLayout.error = null
-            binding.portedCheck.isChecked = false
         }
     }
 
@@ -1026,7 +1025,6 @@ class MainActivity : AppCompatActivity() {
                 transactionType = type,
                 recipientNumber = number,
                 amountPesewas = amountPesewas,
-                onStepAudit = null,
                 onFinished = { txId, finalStatus, finalResponse ->
                     if (txId != null) {
                         lifecycleScope.launch {

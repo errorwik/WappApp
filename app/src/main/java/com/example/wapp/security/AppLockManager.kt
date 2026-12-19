@@ -73,12 +73,6 @@ class AppLockManager(
         }
     }
 
-    fun disableLock() {
-        storage.setAppLockEnabled(false)
-        _isLocked.value = false
-        pendingLockAfterUssd = false
-    }
-
     fun clearOnSignOut() {
         storage.clearPasscode()
         storage.clearLockoutState()

@@ -223,7 +223,7 @@ class Phase5LimitsStepsNotificationsTest {
     }
 
     @Test
-    fun `custom ussd activity edits and resets built-in workflows and syncs visual step builder`() {
+    fun `custom ussd activity keeps built-in workflows read-only and syncs visual step builder`() {
         val activity = Robolectric.buildActivity(CustomUssdActivity::class.java).setup().get()
         repeat(10) {
             ShadowLooper.idleMainLooper()
@@ -235,61 +235,48 @@ class Phase5LimitsStepsNotificationsTest {
 
         // Sorted alphabetically by name ASC: [0]=Airtime, [1]=Cash In, [2]=Cash Out, [3]=Pay Merchant
         val cashInCard = defaultList.getChildAt(1)
-        cashInCard.findViewById<MaterialButton>(R.id.delete_button).performClick()
+        val actionBtn = cashInCard.findViewById<MaterialButton>(R.id.delete_button)
+        assertEquals(View.GONE, actionBtn.visibility)
+
+        // Tapping a built-in workflow opens a read-only info dialog instead of loading into editor
+        cashInCard.performClick()
         ShadowLooper.idleMainLooper()
+        val infoDialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
+        assertTrue(infoDialog.isShowing)
+        infoDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick()
 
         val stepsEdit = activity.findViewById<EditText>(R.id.steps_edit)
-        val visualContainer = activity.findViewById<LinearLayout>(R.id.visual_steps_container)
-        assertEquals(6, visualContainer.childCount)
+        assertEquals("", stepsEdit.text.toString())
 
-        // Add manual step via visual builder button
-        activity.findViewById<Button>(R.id.add_manual_step_btn).performClick()
-        assertEquals(7, visualContainer.childCount)
-        assertTrue(stepsEdit.text.toString().endsWith("<manual>"))
-
-        // Reorder: Move Step 2 Up
-        visualContainer.getChildAt(1).findViewById<MaterialButton>(R.id.visual_step_up_btn).performClick()
-        assertTrue(stepsEdit.text.toString().startsWith("1, 3,"))
-
-        // Save customized default flow
-        activity.findViewById<Button>(R.id.save_button).performClick()
-        repeat(10) {
-            ShadowLooper.idleMainLooper()
-            Thread.sleep(20)
-        }
-
-        val resolvedModified = runBlocking {
-            app.container.workflowRepository.resolveDefaultTransactionSteps(
-                transactionType = "Cash In",
-                amount = "20",
-                number = "0244123456",
-                fallbackSteps = emptyList()
-            )
-        }
-        assertEquals("1", resolvedModified.second.first().value)
-
-        // Built-in default workflow must NOT be deletable via deleteCustomWorkflow
-        runBlocking { app.container.workflowRepository.deleteCustomWorkflow("default_cash_in") }
-        val stillExists = runBlocking { app.container.workflowRepository.getDefaultWorkflowsOnce() }
-        assertEquals(4, stillExists.size)
-
-        // Reload and Reset back to *171# Default
-        defaultList.getChildAt(1).performClick()
-        ShadowLooper.idleMainLooper()
-        val resetBtn = activity.findViewById<Button>(R.id.reset_default_flow_btn)
-        assertEquals(View.VISIBLE, resetBtn.visibility)
-        resetBtn.performClick()
-
-        val confirmDialog = ShadowDialog.getLatestDialog() as androidx.appcompat.app.AlertDialog
-        confirmDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).performClick()
-        repeat(10) {
-            ShadowLooper.idleMainLooper()
-            Thread.sleep(20)
-        }
-
+        // Built-in default workflow must NOT be editable or deletable via WorkflowRepository
         val expectedOriginal = WorkflowRepository.defaultSystemWorkflows()
             .first { it.id == "default_cash_in" }.stepsString
-        assertEquals(expectedOriginal, stepsEdit.text.toString())
+        runBlocking {
+            app.container.workflowRepository.saveCustomWorkflow(
+                id = "default_cash_in",
+                name = "Cash In",
+                ussdCode = "*999#",
+                stepsString = "9, 9",
+                sim = 1,
+                isStepByStep = false
+            )
+            app.container.workflowRepository.deleteCustomWorkflow("default_cash_in")
+        }
+        val stillExists = runBlocking { app.container.workflowRepository.getDefaultWorkflowsOnce() }
+        assertEquals(4, stillExists.size)
+        assertEquals(expectedOriginal, stillExists.first { it.id == "default_cash_in" }.stepsString)
+
+        // Visual step builder still works for custom workflows
+        stepsEdit.setText("3, 1, <phoneNumber>, <amount>, <pin>")
+        val visualContainer = activity.findViewById<LinearLayout>(R.id.visual_steps_container)
+        assertEquals(5, visualContainer.childCount)
+
+        activity.findViewById<Button>(R.id.add_manual_step_btn).performClick()
+        assertEquals(6, visualContainer.childCount)
+        assertTrue(stepsEdit.text.toString().endsWith("<manual>"))
+
+        visualContainer.getChildAt(1).findViewById<MaterialButton>(R.id.visual_step_up_btn).performClick()
+        assertTrue(stepsEdit.text.toString().startsWith("1, 3,"))
     }
 
     @Test

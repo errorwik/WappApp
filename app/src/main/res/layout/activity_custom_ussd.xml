@@ -325,15 +325,6 @@
                     android:visibility="gone" />
             </LinearLayout>
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/reset_default_flow_btn"
-                style="@style/Widget.Wapp.Button.TextDanger"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/wapp_spacing_xs"
-                android:text="@string/btn_reset_default_flow"
-                android:visibility="gone" />
-
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

@@ -27,7 +27,6 @@ class CustomUssdActivity : AppCompatActivity() {
     private lateinit var binding: ActivityCustomUssdBinding
     private lateinit var app: WappApplication
     private var editingId: String? = null
-    private var editingSystemDefault: Boolean = false
     private var isSyncingSteps = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,7 +48,6 @@ class CustomUssdActivity : AppCompatActivity() {
         binding.saveButton.setOnClickListener { saveCustomUssd() }
         binding.dryRunButton.setOnClickListener { runDryRunTest() }
         binding.cancelEditButton.setOnClickListener { clearForm() }
-        binding.resetDefaultFlowBtn.setOnClickListener { confirmResetDefaultFlow() }
 
         binding.phoneNumberBtn.setOnClickListener { insertPlaceholder("<phoneNumber>") }
         binding.amountBtn.setOnClickListener { insertPlaceholder("<amount>") }
@@ -252,8 +250,7 @@ class CustomUssdActivity : AppCompatActivity() {
                     ussdCode = item.effectiveUssdCode(),
                     stepsString = item.effectiveStepsString(),
                     simSlot = item.sim,
-                    isStepByStep = item.isStepByStep,
-                    isSystemDefault = false
+                    isStepByStep = item.isStepByStep
                 )
             }
 
@@ -292,32 +289,17 @@ class CustomUssdActivity : AppCompatActivity() {
             val meta = itemView.findViewById<TextView>(R.id.item_meta)
             val actionBtn = itemView.findViewById<MaterialButton>(R.id.delete_button)
 
-            title.text = "${item.name} (Default)"
+            title.text = "${item.name} (Built-in)"
             steps.text = item.stepsString
-            meta.text = "Dial: ${item.ussdCode} | Version ${item.version}"
+            meta.text = "Dial: ${item.ussdCode} · Read-only"
 
-            actionBtn.setText(R.string.btn_edit)
-            actionBtn.setOnClickListener {
-                loadIntoEditor(
-                    id = item.id,
-                    name = item.name,
-                    ussdCode = item.ussdCode,
-                    stepsString = item.stepsString,
-                    simSlot = item.simSlot,
-                    isStepByStep = item.isStepByStep,
-                    isSystemDefault = true
-                )
-            }
+            actionBtn.visibility = View.GONE
             itemView.setOnClickListener {
-                loadIntoEditor(
-                    id = item.id,
-                    name = item.name,
-                    ussdCode = item.ussdCode,
-                    stepsString = item.stepsString,
-                    simSlot = item.simSlot,
-                    isStepByStep = item.isStepByStep,
-                    isSystemDefault = true
-                )
+                AlertDialog.Builder(this)
+                    .setTitle("${item.name} (Built-in)")
+                    .setMessage("Dial: ${item.ussdCode}\nSteps: ${item.stepsString}\n\nBuilt-in workflows cannot be edited or deleted.")
+                    .setPositiveButton(R.string.action_ok, null)
+                    .show()
             }
             binding.defaultFlowsList.addView(itemView)
         }
@@ -329,56 +311,20 @@ class CustomUssdActivity : AppCompatActivity() {
         ussdCode: String,
         stepsString: String,
         simSlot: Int,
-        isStepByStep: Boolean,
-        isSystemDefault: Boolean
+        isStepByStep: Boolean
     ) {
         binding.nameEdit.setText(name)
-        binding.nameEdit.isEnabled = !isSystemDefault
         binding.ussdCodeEdit.setText(ussdCode)
         binding.stepsEdit.setText(stepsString)
         binding.simEdit.setText(simSlot.toString())
         binding.stepByStepCheck.isChecked = isStepByStep
         editingId = id
-        editingSystemDefault = isSystemDefault
         binding.saveButton.setText(R.string.btn_update_ussd)
         binding.cancelEditButton.visibility = View.VISIBLE
-        binding.resetDefaultFlowBtn.visibility = if (isSystemDefault) View.VISIBLE else View.GONE
         binding.nameInputLayout.error = null
         binding.ussdCodeInputLayout.error = null
         binding.stepsInputLayout.error = null
         Toast.makeText(this, "Loaded for editing", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun confirmResetDefaultFlow() {
-        val targetId = editingId ?: return
-        if (!editingSystemDefault) return
-        val name = binding.nameEdit.text?.toString().orEmpty()
-        AlertDialog.Builder(this)
-            .setTitle(R.string.reset_default_confirm_title)
-            .setMessage(getString(R.string.reset_default_confirm_msg, name))
-            .setPositiveButton(R.string.yes) { _, _ ->
-                lifecycleScope.launch {
-                    val restored = app.container.workflowRepository.resetSystemDefaultWorkflow(targetId)
-                    if (restored != null) {
-                        loadIntoEditor(
-                            id = restored.id,
-                            name = restored.name,
-                            ussdCode = restored.ussdCode,
-                            stepsString = restored.stepsString,
-                            simSlot = restored.simSlot,
-                            isStepByStep = restored.isStepByStep,
-                            isSystemDefault = true
-                        )
-                        Toast.makeText(
-                            this@CustomUssdActivity,
-                            getString(R.string.default_flow_reset_done),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                }
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
     }
 
     private fun saveCustomUssd() {
@@ -451,7 +397,6 @@ class CustomUssdActivity : AppCompatActivity() {
     }
 
     private fun clearForm() {
-        binding.nameEdit.isEnabled = true
         binding.nameEdit.text?.clear()
         binding.ussdCodeEdit.setText(R.string.hint_ussd_code)
         binding.stepsEdit.text?.clear()
@@ -461,9 +406,7 @@ class CustomUssdActivity : AppCompatActivity() {
         binding.ussdCodeInputLayout.error = null
         binding.stepsInputLayout.error = null
         editingId = null
-        editingSystemDefault = false
         binding.saveButton.setText(R.string.btn_save_ussd)
         binding.cancelEditButton.visibility = View.GONE
-        binding.resetDefaultFlowBtn.visibility = View.GONE
     }
 }

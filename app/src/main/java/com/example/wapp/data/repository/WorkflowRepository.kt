@@ -48,8 +48,11 @@ class WorkflowRepository(
         val now = System.currentTimeMillis()
         val existing = id?.let { workflowDao.getWorkflowById(it) }
         val entity = if (existing != null) {
+            if (existing.isSystemDefault) {
+                return existing
+            }
             existing.copy(
-                name = if (existing.isSystemDefault) existing.name else name.trim(),
+                name = name.trim(),
                 ussdCode = ussdCode.trim(),
                 stepsString = stepsString.trim(),
                 simSlot = sim.coerceIn(0, 1),
@@ -76,21 +79,6 @@ class WorkflowRepository(
         }
         workflowDao.upsertWorkflow(entity)
         return entity
-    }
-
-    suspend fun resetSystemDefaultWorkflow(id: String): WorkflowEntity? {
-        val factory = defaultSystemWorkflows().firstOrNull { it.id == id } ?: return null
-        val existing = workflowDao.getWorkflowById(id)
-        val now = System.currentTimeMillis()
-        val restored = factory.copy(
-            businessId = existing?.businessId ?: "local",
-            version = (existing?.version ?: 1L) + 1L,
-            syncState = SyncState.WAITING,
-            createdAt = existing?.createdAt ?: now,
-            updatedAt = now
-        )
-        workflowDao.upsertWorkflow(restored)
-        return restored
     }
 
     suspend fun deleteCustomWorkflow(id: String) {

@@ -49,9 +49,6 @@ class UssdAccessibilityService : AccessibilityService() {
         @Volatile
         private var onSessionFinished: ((String?, TransactionStatus, String) -> Unit)? = null
 
-        @Volatile
-        private var onStepRecorded: (suspend (String?, Int, StepType, String, String?) -> Unit)? = null
-
         fun isSessionActive(): Boolean = stateMachine.isActive()
 
         fun startSequence(
@@ -61,8 +58,6 @@ class UssdAccessibilityService : AccessibilityService() {
             transactionType: String = "",
             recipientNumber: String = "",
             amountPesewas: Long = 0L,
-            onFinalSent: (() -> Unit)? = null,
-            onStepAudit: (suspend (String?, Int, StepType, String, String?) -> Unit)? = null,
             onFinished: ((String?, TransactionStatus, String) -> Unit)? = null
         ): Boolean {
             val initialSnapshot = stateMachine.start(newSequence, transactionId, dialCode) ?: return false
@@ -76,11 +71,7 @@ class UssdAccessibilityService : AccessibilityService() {
             } else {
                 null
             }
-            onStepRecorded = onStepAudit
-            onSessionFinished = { txId, status, response ->
-                onFinalSent?.invoke()
-                onFinished?.invoke(txId, status, response)
-            }
+            onSessionFinished = onFinished
             cancelDismissGrace()
             UssdEventBus.updateSession(initialSnapshot)
             scheduleTimeout(STEP_TIMEOUT_MS)
@@ -104,7 +95,6 @@ class UssdAccessibilityService : AccessibilityService() {
             activeTxMeta = null
             stateMachine.reset()
             onSessionFinished = null
-            onStepRecorded = null
             UssdEventBus.updateSession(UssdSessionSnapshot(state = UssdEngineState.IDLE))
             Log.d(TAG, "Sequence stopped")
         }
@@ -121,7 +111,6 @@ class UssdAccessibilityService : AccessibilityService() {
                     activeTxMeta = null
                     val callback = onSessionFinished
                     onSessionFinished = null
-                    onStepRecorded = null
                     if (action.status == TransactionStatus.UNKNOWN && meta != null) {
                         ProviderResponseMatcher.registerPendingVerification(
                             transactionId = meta.transactionId,
@@ -145,7 +134,6 @@ class UssdAccessibilityService : AccessibilityService() {
                     activeTxMeta = null
                     val callback = onSessionFinished
                     onSessionFinished = null
-                    onStepRecorded = null
                     if (action.status == TransactionStatus.UNKNOWN && meta != null) {
                         ProviderResponseMatcher.registerPendingVerification(
                             transactionId = meta.transactionId,
@@ -259,10 +247,9 @@ class UssdAccessibilityService : AccessibilityService() {
 
         val extractedFromNodes = collectDialogText(ussdRoot)
         val fallbackEventText = event.text
-            ?.mapNotNull { it?.toString()?.trim() }
-            ?.filter { it.isNotEmpty() && it.lowercase() !in ACTION_BUTTON_LABELS }
-            ?.joinToString("\n")
-            .orEmpty()
+            .mapNotNull { it?.toString()?.trim() }
+            .filter { it.isNotEmpty() && it.lowercase() !in ACTION_BUTTON_LABELS }
+            .joinToString("\n")
         val promptText = extractedFromNodes.ifBlank { fallbackEventText }
         if (promptText.isBlank()) return
 
@@ -296,10 +283,6 @@ class UssdAccessibilityService : AccessibilityService() {
                 val textSet = editText?.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle) == true
                 val clicked = textSet && sendBtn?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
 
-                if (clicked) {
-                    recordStepAudit(action.stepIndex, StepType.AUTO, action.promptText, action.value)
-                }
-
                 val postDispatch = stateMachine.onAutoStepDispatched(clicked)
                 if (postDispatch != null) {
                     handleTerminalAction(postDispatch)
@@ -317,7 +300,6 @@ class UssdAccessibilityService : AccessibilityService() {
             is UssdEngineStateMachine.Action.PauseForPin -> {
                 scheduleTimeout(PIN_TIMEOUT_MS)
                 // Never read editText.text (Product Rule 1)
-                recordStepAudit(action.stepIndex, StepType.PIN, action.promptText, null)
                 UssdEventBus.updateSession(
                     stateMachine.snapshot("Paused: Enter your MoMo PIN in the USSD prompt")
                 )
@@ -325,7 +307,6 @@ class UssdAccessibilityService : AccessibilityService() {
 
             is UssdEngineStateMachine.Action.PauseForManual -> {
                 scheduleTimeout(PIN_TIMEOUT_MS)
-                recordStepAudit(action.stepIndex, action.stepType, action.promptText, null)
                 UssdEventBus.updateSession(
                     stateMachine.snapshot("Paused: Enter value manually in the USSD prompt")
                 )
@@ -352,10 +333,9 @@ class UssdAccessibilityService : AccessibilityService() {
         val bigText = extras?.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
         val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
         val eventBody = event.text
-            ?.mapNotNull { it?.toString()?.trim() }
-            ?.filter { it.isNotEmpty() }
-            ?.joinToString(" ")
-            .orEmpty()
+            .mapNotNull { it?.toString()?.trim() }
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
 
         val body = listOfNotNull(
             bigText?.trim()?.takeIf { it.isNotEmpty() },
@@ -415,19 +395,6 @@ class UssdAccessibilityService : AccessibilityService() {
         Log.d(TAG, "Service interrupted")
         val action = stateMachine.onServiceInterrupted()
         handleTerminalAction(action)
-    }
-
-    private fun recordStepAudit(
-        stepIndex: Int,
-        stepType: StepType,
-        promptText: String,
-        selectionSent: String?
-    ) {
-        val txId = stateMachine.transactionId
-        val audit = onStepRecorded ?: return
-        serviceScope.launch {
-            audit(txId, stepIndex, stepType, promptText, selectionSent)
-        }
     }
 
     private fun findActiveUssdRoot(): AccessibilityNodeInfo? {

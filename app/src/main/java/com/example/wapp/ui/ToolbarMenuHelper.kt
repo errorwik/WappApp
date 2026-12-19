@@ -2,11 +2,9 @@ package com.example.wapp.ui
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.graphics.Color
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.view.Menu
-import androidx.annotation.ColorRes
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.MenuCompat
@@ -73,9 +71,5 @@ object ToolbarMenuHelper {
                 }
             }
         }
-    }
-
-    fun tintDrawable(context: Context, @ColorRes colorRes: Int): Int {
-        return runCatching { ContextCompat.getColor(context, colorRes) }.getOrDefault(Color.DKGRAY)
     }
 }

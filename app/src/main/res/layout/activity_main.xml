@@ -415,25 +415,13 @@
                         </RadioGroup>
                     </LinearLayout>
 
-                    <!-- Ported Checkbox + Clear Form -->
+                    <!-- Clear Form -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:gravity="center"
                         android:orientation="horizontal">
-
-                        <com.google.android.material.checkbox.MaterialCheckBox
-                            android:id="@+id/ported_check"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:minHeight="@dimen/wapp_min_touch_target"
-                            android:text="@string/check_ported"
-                            android:textColor="@color/wapp_text_primary"
-                            android:textSize="13sp"
-                            android:visibility="gone"
-                            app:buttonTint="@color/wapp_amber_dark" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/clear_button"

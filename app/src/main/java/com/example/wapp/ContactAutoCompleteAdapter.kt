@@ -50,12 +50,6 @@ class ContactAutoCompleteAdapter(
         setMergedSuggestions(buildMergedSuggestions(contacts, recentNumbers))
     }
 
-    fun updateData(newContacts: List<ContactEntity>, newRecent: List<RecentNumberEntry>) {
-        contacts = newContacts
-        recentNumbers = newRecent
-        setMergedSuggestions(buildMergedSuggestions(newContacts, newRecent))
-    }
-
     fun setMergedSuggestions(precomputed: List<PhoneSuggestionItem>) {
         mergedSuggestions = precomputed
         filtered = if (lastQuery.length >= MIN_QUERY_LENGTH) {
