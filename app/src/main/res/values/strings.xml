@@ -29,37 +29,24 @@
     <string name="ussd_response_placeholder">USSD Response will appear here</string>
     <string name="action_ok">OK</string>
     <string name="action_cancel_session">Cancel Session</string>
-    <string name="action_takeover">Manual Takeover</string>
-    <string name="status_idle">Idle</string>
-    <string name="status_dialling">Dialling %1$s…</string>
-    <string name="status_awaiting_prompt">Waiting for USSD prompt…</string>
-    <string name="status_responding">Sending step %1$d of %2$d…</string>
-    <string name="status_awaiting_pin">Paused: Enter your MoMo PIN in the USSD prompt</string>
-    <string name="status_awaiting_manual">Paused: Enter value manually in the USSD prompt</string>
-    <string name="status_awaiting_result">Waiting for network response…</string>
-    <string name="status_finished">Session finished</string>
 
     <!-- Confirmation & Validation Dialogs -->
     <string name="confirm_transaction_title">Confirm Transaction</string>
     <string name="confirm_transaction_message">Type: %1$s\nNumber: %2$s\nAmount: GHS %3$s\nSIM: %4$s\nDial code: %5$s\n\nAutomation will pause at the PIN prompt so you can enter your PIN manually.</string>
     <string name="confirm_dial">Dial Now</string>
     <string name="cancel">Cancel</string>
-    <string name="duplicate_warning_title">Possible Duplicate Transaction</string>
-    <string name="duplicate_warning_message">A %1$s transaction for %2$s of GHS %3$s was already started within the last 10 minutes. Continue anyway?</string>
     <string name="double_transfer_blocked_title">Double Transfer Prevented</string>
     <string name="double_transfer_blocked_message">A %1$s of GHS %2$s to %3$s (%4$s) is still %5$s.\n\nThe USSD prompt may have closed after submission while the transfer went through. Verify your provider SMS or MoMo balance, or mark it Failed in the receipt before retrying.</string>
     <string name="double_transfer_success_title">Transfer Already Succeeded</string>
     <string name="double_transfer_success_message">A %1$s of GHS %2$s to %3$s (%4$s) already completed successfully%5$s.\n\nAre you sure you want to send a second transfer?</string>
     <string name="btn_open_receipt_verify">Open Receipt</string>
     <string name="btn_send_again_anyway">Send Again</string>
-    <string name="proceed_anyway">Proceed Anyway</string>
     <string name="session_active_error">A USSD session is already running. Finish, take over, or cancel it before starting another.</string>
 
     <!-- Validation Errors -->
     <string name="error_amount_required">Enter a valid amount greater than 0</string>
     <string name="error_phone_invalid">Enter a valid Ghana number (0XXXXXXXXX or +233XXXXXXXXX)</string>
     <string name="error_merchant_invalid">Enter a valid Merchant ID (4 to 12 digits)</string>
-    <string name="error_inputs_missing">Please enter a valid amount and number</string>
 
     <!-- Permissions & Accessibility -->
     <string name="accessibility_prompt_title">Enable Accessibility Service</string>
@@ -88,7 +75,6 @@
     <string name="btn_insert_amount">+ &lt;amount&gt;</string>
     <string name="btn_insert_reference">+ &lt;reference&gt;</string>
     <string name="btn_insert_pin">+ &lt;pin&gt;</string>
-    <string name="label_sim_input">SIM Slot (0 = SIM 1, 1 = SIM 2)</string>
     <string name="check_step_by_step">Run step-by-step</string>
     <string name="btn_save_ussd">Save USSD</string>
     <string name="btn_update_ussd">Update USSD</string>
@@ -136,7 +122,6 @@
     <string name="btn_save_settings">Save Settings</string>
     <string name="settings_saved">Settings saved</string>
     <string name="limit_exceeded_title">Transaction Limit Exceeded</string>
-    <string name="limit_exceeded_message">Amount GHS %1$s exceeds your limit of GHS %2$d for %3$s.\nDo you want to proceed?</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
 
@@ -284,7 +269,6 @@
 
     <!-- Transaction Detail & Receipts -->
     <string name="tx_detail_title">Transaction Receipt</string>
-    <string name="receipt_section_summary">Transaction Details</string>
     <string name="receipt_section_response">Network Response</string>
     <string name="receipt_section_audit">USSD Step Audit Trail</string>
     <string name="receipt_no_response">No network response recorded.</string>
@@ -302,9 +286,7 @@
     <string name="receipt_pdf_error">Could not generate PDF receipt</string>
     <string name="label_receipt_id">Receipt ID</string>
     <string name="label_receipt_business">Business</string>
-    <string name="label_receipt_type">Type</string>
     <string name="label_receipt_number">Number / Merchant</string>
-    <string name="label_receipt_amount">Amount</string>
     <string name="label_receipt_sim">SIM &amp; Network</string>
     <string name="label_receipt_date">Date &amp; Time</string>
     <string name="label_receipt_operator">Operator</string>
@@ -452,7 +434,6 @@
     <string name="btn_use_in_cash_in">Use in Cash In</string>
     <string name="btn_view_receipt">View Receipt</string>
     <string name="btn_attach_receipt">Share Receipt</string>
-    <string name="btn_send_message">Send message</string>
     <string name="btn_add_agent">Add Agent</string>
     <string name="btn_block_agent">Block Agent</string>
     <string name="btn_unblock_agent">Unblock</string>
@@ -494,7 +475,6 @@
     <string name="content_desc_send_message">Send message</string>
     <string name="content_desc_msg_status">Message delivery status</string>
     <string name="content_desc_self_avatar">Saved notes icon</string>
-    <string name="content_desc_agent_avatar">Connected agent icon</string>
     <string name="notif_channel_messages_name">Agent Messages</string>
     <string name="notif_channel_messages_desc">Notifications for private messages and connection requests from agents</string>
     <string name="notif_new_message_body">New private message in Wapp</string>

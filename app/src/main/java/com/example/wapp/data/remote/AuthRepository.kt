@@ -10,7 +10,6 @@ import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.wapp.BuildConfig
-import com.example.wapp.R
 import com.example.wapp.data.local.SessionPreferences
 import com.example.wapp.data.local.dao.UserDao
 import com.example.wapp.data.local.entity.UserEntity
@@ -50,21 +49,24 @@ class AuthRepository(
     private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull(),
     private val initErrorProvider: (() -> String?)? = null
 ) {
-    constructor(
-        context: Context,
-        userDao: UserDao,
-        sessionPrefs: SessionPreferences
-    ) : this(
-        db = runCatching {
-            FirebaseFirestore.getInstance(
-                context.applicationContext.getString(R.string.firestore_database_id)
-            )
-        }.getOrNull(),
-        userDao = userDao,
-        sessionPrefs = sessionPrefs
-    )
-
     fun currentUser(): FirebaseUser? = auth?.currentUser
+
+    suspend fun persistLocalUser(user: FirebaseUser) {
+        val email = user.email?.trim()?.lowercase().orEmpty()
+        if (email.isBlank()) return
+        val name = user.displayName?.trim()?.takeIf { it.isNotBlank() }
+            ?: email.substringBefore("@").ifBlank { "Agent" }
+        runCatching {
+            userDao.upsertUser(
+                UserEntity(
+                    uid = user.uid,
+                    email = email,
+                    fullName = name.take(100),
+                    emailVerified = user.isEmailVerified
+                )
+            )
+        }
+    }
 
     private fun resolveDefaultWebClientId(context: Context): String? {
         val resId = context.resources.getIdentifier(
@@ -82,10 +84,7 @@ class AuthRepository(
     suspend fun attemptAutoSignIn(context: Context): FirebaseUser? {
         val firebaseAuth = auth ?: return null
         firebaseAuth.currentUser?.let { existing ->
-            if (!sessionPrefs.hasValidMonthlyOfflineSession()) {
-                kotlinx.coroutines.withTimeoutOrNull(4_000L) {
-                    syncUserProfile(existing)
-                }
+            if (sessionPrefs.isRememberMeEnabled() && !sessionPrefs.hasValidMonthlyOfflineSession()) {
                 sessionPrefs.refreshLoginTimestamp()
             }
             return existing
@@ -112,7 +111,7 @@ class AuthRepository(
                 firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 val signedIn = firebaseAuth.currentUser
                 if (signedIn != null) {
-                    syncUserProfile(signedIn)
+                    persistLocalUser(signedIn)
                     sessionPrefs.refreshLoginTimestamp()
                 }
                 signedIn
@@ -158,13 +157,7 @@ class AuthRepository(
                 firebaseAuth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
                 val user = firebaseAuth.currentUser
                     ?: return AuthOutcome.Error("Sign-in succeeded but user session is unavailable")
-                val syncResult = syncUserProfile(user)
-                if (syncResult.isFailure) {
-                    return AuthOutcome.Error(
-                        syncResult.exceptionOrNull()?.localizedMessage
-                            ?: "Signed in, but failed to sync user profile"
-                    )
-                }
+                persistLocalUser(user)
                 sessionPrefs.refreshLoginTimestamp()
                 AuthOutcome.Success(user)
             } else {
@@ -200,14 +193,19 @@ class AuthRepository(
                     DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                 )
                 val resolvedName = existing?.fullName?.takeIf { it.isNotBlank() } ?: trimmedName
-                val updatePayload = mutableMapOf<String, Any>(
-                    "emailVerified" to user.isEmailVerified,
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                if (existing?.fullName.isNullOrBlank()) {
-                    updatePayload["fullName"] = resolvedName
+                val needsRemoteUpdate = existing == null ||
+                    existing.fullName.isBlank() ||
+                    existing.emailVerified != user.isEmailVerified
+                if (needsRemoteUpdate) {
+                    val updatePayload = mutableMapOf<String, Any>(
+                        "emailVerified" to user.isEmailVerified,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    if (existing?.fullName.isNullOrBlank()) {
+                        updatePayload["fullName"] = resolvedName
+                    }
+                    docRef.update(updatePayload).await()
                 }
-                docRef.update(updatePayload).await()
                 val profile = (existing ?: UserProfileDoc(uid = user.uid, email = email))
                     .copy(fullName = resolvedName, emailVerified = user.isEmailVerified)
                 userDao.upsertUser(

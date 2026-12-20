@@ -27,6 +27,8 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -66,8 +68,6 @@ class AppContainer(context: Context) {
 
     @Volatile
     private var lastFirebaseInitError: String? = null
-
-    fun firebaseInitError(): String? = lastFirebaseInitError
 
     fun ensureFirebaseApp(): FirebaseApp? {
         FirebaseApp.getApps(appContext).firstOrNull()?.let {
@@ -263,9 +263,13 @@ class WappApplication : Application() {
     }
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + appExceptionHandler)
     private val initMutex = Mutex()
+    private val backgroundSyncMutex = Mutex()
 
     @Volatile
     private var startupReady = false
+
+    @Volatile
+    private var lastBackgroundSyncAtMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -275,6 +279,48 @@ class WappApplication : Application() {
         appScope.launch {
             ensureInitialized()
         }
+    }
+
+    /**
+     * Runs non-blocking profile, active session, message queue, and workspace sync in the background
+     * without delaying login or screen transitions.
+     */
+    fun triggerBackgroundSync(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastBackgroundSyncAtMs < BACKGROUND_SYNC_COOLDOWN_MS) {
+            return
+        }
+        appScope.launch {
+            if (!backgroundSyncMutex.tryLock()) return@launch
+            try {
+                lastBackgroundSyncAtMs = System.currentTimeMillis()
+                ensureInitialized()
+                val user = runCatching { container.authRepository.currentUser() }.getOrNull()
+                    ?: return@launch
+                coroutineScope {
+                    val profileJob = async {
+                        runCatching { container.authRepository.syncUserProfile(user) }
+                    }
+                    val sessionJob = async {
+                        runCatching { container.businessRepository.loadActiveSession() }
+                    }
+                    profileJob.await()
+                    sessionJob.await()
+                }
+                runCatching { container.messageRepository.startInboxListeners() }
+                runCatching { container.messageRepository.flushPendingMessages() }
+                val cached = container.sessionPrefs.getCachedSession()
+                if (cached != null && cached.active && cached.uid == user.uid) {
+                    runCatching { container.cloudSyncRepository.syncBusinessNow() }
+                }
+            } finally {
+                backgroundSyncMutex.unlock()
+            }
+        }
+    }
+
+    companion object {
+        private const val BACKGROUND_SYNC_COOLDOWN_MS = 20_000L
     }
 
     suspend fun ensureInitialized() {

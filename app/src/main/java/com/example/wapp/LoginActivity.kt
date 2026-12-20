@@ -3,7 +3,6 @@ package com.example.wapp
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -11,7 +10,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.wapp.data.remote.AuthOutcome
 import com.example.wapp.databinding.ActivityLoginBinding
+import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class LoginActivity : AppCompatActivity() {
 
@@ -49,6 +50,7 @@ class LoginActivity : AppCompatActivity() {
     private fun checkExistingOrAutoSignIn() {
         val prefs = app.container.sessionPrefs
         if (prefs.hasValidMonthlyOfflineSession()) {
+            app.triggerBackgroundSync()
             openMain()
             return
         }
@@ -57,18 +59,29 @@ class LoginActivity : AppCompatActivity() {
             return
         }
 
+        // Fast path: already signed in to Firebase with matching cached workspace
+        val existingUser = runCatching { app.container.authRepository.currentUser() }.getOrNull()
+        val cached = prefs.getCachedSession()
+        if (existingUser != null && cached != null && cached.uid == existingUser.uid && cached.active) {
+            if (prefs.isRememberMeEnabled()) {
+                prefs.refreshLoginTimestamp()
+            }
+            app.triggerBackgroundSync(force = true)
+            openMain()
+            return
+        }
+
         setLoading(true, getString(R.string.login_checking_session))
         lifecycleScope.launch {
-            app.ensureInitialized()
             val user = try {
-                kotlinx.coroutines.withTimeoutOrNull(4_000L) {
+                withTimeoutOrNull(3_000L) {
                     app.container.authRepository.attemptAutoSignIn(this@LoginActivity)
                 }
             } catch (_: Throwable) {
                 null
             }
             if (user != null) {
-                routeAuthenticatedUser()
+                routeAuthenticatedUser(user)
             } else {
                 setLoading(false, null)
             }
@@ -78,29 +91,34 @@ class LoginActivity : AppCompatActivity() {
     private fun startInteractiveSignIn() {
         setLoading(true, null)
         lifecycleScope.launch {
-            app.ensureInitialized()
             when (val outcome = app.container.authRepository.signInWithGoogle(this@LoginActivity)) {
-                is AuthOutcome.Success -> routeAuthenticatedUser()
+                is AuthOutcome.Success -> routeAuthenticatedUser(outcome.user)
                 AuthOutcome.Cancelled -> setLoading(false, getString(R.string.login_cancelled))
                 is AuthOutcome.Error -> setLoading(false, outcome.message)
             }
         }
     }
 
-    private suspend fun routeAuthenticatedUser() {
-        val result = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+    private suspend fun routeAuthenticatedUser(user: FirebaseUser) {
+        val prefs = app.container.sessionPrefs
+        val cached = prefs.getCachedSession()
+        // Instant route when a matching active business session is already cached locally
+        if (cached != null && cached.uid == user.uid && cached.active) {
+            app.triggerBackgroundSync(force = true)
+            openMain()
+            return
+        }
+
+        val result = withTimeoutOrNull(4_000L) {
             app.container.businessRepository.loadActiveSession()
         } ?: Result.failure(IllegalStateException("Network timeout"))
 
         if (result.isFailure) {
-            // Allow cached offline session if user already set up a business within the 30-day window
-            val prefs = app.container.sessionPrefs
-            val cached = prefs.getCachedSession()
-            val uid = app.container.authRepository.currentUser()?.uid
-            if (cached != null && ((uid != null && cached.uid == uid) || prefs.hasValidMonthlyOfflineSession())) {
-                if (uid != null && cached.uid == uid && prefs.isRememberMeEnabled()) {
+            if (cached != null && (cached.uid == user.uid || prefs.hasValidMonthlyOfflineSession())) {
+                if (cached.uid == user.uid && prefs.isRememberMeEnabled()) {
                     prefs.refreshLoginTimestamp()
                 }
+                app.triggerBackgroundSync(force = true)
                 openMain()
                 return
             }
@@ -111,11 +129,13 @@ class LoginActivity : AppCompatActivity() {
 
         val session = result.getOrNull()
         if (session == null) {
+            app.triggerBackgroundSync(force = true)
             startActivity(Intent(this, BusinessSetupActivity::class.java))
             finish()
         } else if (!session.active) {
             setLoading(false, getString(R.string.member_deactivated_notice))
         } else {
+            app.triggerBackgroundSync(force = true)
             openMain()
         }
     }

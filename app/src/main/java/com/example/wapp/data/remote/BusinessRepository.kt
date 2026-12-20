@@ -1,7 +1,5 @@
 package com.example.wapp.data.remote
 
-import android.content.Context
-import com.example.wapp.R
 import com.example.wapp.data.local.SessionPreferences
 import com.example.wapp.data.local.dao.BusinessDao
 import com.example.wapp.data.local.dao.MembershipDao
@@ -19,6 +17,8 @@ import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import com.google.gson.Gson
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
@@ -43,24 +43,6 @@ class BusinessRepository(
     private val auth: FirebaseAuth
         get() = firebaseAuth ?: throw IllegalStateException("Firebase Auth is not initialized.")
 
-    constructor(
-        context: Context,
-        userDao: UserDao,
-        businessDao: BusinessDao,
-        membershipDao: MembershipDao,
-        sessionPrefs: SessionPreferences
-    ) : this(
-        firestoreDb = runCatching {
-            FirebaseFirestore.getInstance(
-                context.applicationContext.getString(R.string.firestore_database_id)
-            )
-        }.getOrNull(),
-        userDao = userDao,
-        businessDao = businessDao,
-        membershipDao = membershipDao,
-        sessionPrefs = sessionPrefs
-    )
-
     private fun requireUserId(): String {
         return firebaseAuth?.currentUser?.uid?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("User must be signed in with Google before accessing Firestore.")
@@ -79,7 +61,13 @@ class BusinessRepository(
         val uid = firebaseAuth.currentUser?.uid ?: return Result.success(null)
         val userPath = "users/$uid"
         return try {
-            val userSnap = db.collection("users").document(uid).get().await()
+            val (userSnap, membershipsSnap) = coroutineScope {
+                val userDeferred = async { db.collection("users").document(uid).get().await() }
+                val memDeferred = async {
+                    db.collection("users").document(uid).collection("memberships").get().await()
+                }
+                userDeferred.await() to memDeferred.await()
+            }
             val userProfile = userSnap.toObject(
                 UserProfileDoc::class.java,
                 DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
@@ -90,8 +78,6 @@ class BusinessRepository(
                 ?: auth.currentUser?.displayName.orEmpty().ifBlank { "Agent" }
             val emailVerified = auth.currentUser?.isEmailVerified ?: userProfile?.emailVerified ?: false
 
-            val membershipsSnap = db.collection("users").document(uid)
-                .collection("memberships").get().await()
             val summaries = membershipsSnap.toObjects(
                 UserMembershipSummaryDoc::class.java,
                 DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
@@ -647,14 +633,19 @@ class BusinessRepository(
         emailVerified: Boolean,
         businessId: String
     ): Result<BusinessSession?> {
-        val bizSnap = db.collection("businesses").document(businessId).get().await()
+        val (bizSnap, memberSnap) = coroutineScope {
+            val bizDeferred = async { db.collection("businesses").document(businessId).get().await() }
+            val memberDeferred = async {
+                db.collection("businesses").document(businessId)
+                    .collection("members").document(uid).get().await()
+            }
+            bizDeferred.await() to memberDeferred.await()
+        }
         val bizDoc = bizSnap.toObject(
             BusinessDoc::class.java,
             DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
         ) ?: return Result.success(null)
 
-        val memberSnap = db.collection("businesses").document(businessId)
-            .collection("members").document(uid).get().await()
         val memberDoc = memberSnap.toObject(
             BusinessMemberDoc::class.java,
             DocumentSnapshot.ServerTimestampBehavior.ESTIMATE

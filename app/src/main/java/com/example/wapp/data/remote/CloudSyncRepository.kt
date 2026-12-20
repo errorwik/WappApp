@@ -1,7 +1,5 @@
 package com.example.wapp.data.remote
 
-import android.content.Context
-import com.example.wapp.R
 import com.example.wapp.TransactionStatus
 import com.example.wapp.data.local.SessionPreferences
 import com.example.wapp.data.local.SyncState
@@ -45,29 +43,6 @@ class CloudSyncRepository(
     private val sessionPrefs: SessionPreferences,
     private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull()
 ) {
-    constructor(
-        context: Context,
-        transactionDao: TransactionDao,
-        workflowDao: WorkflowDao,
-        contactDao: ContactDao,
-        limitDao: LimitDao,
-        auditLogDao: AuditLogDao,
-        backupRecordDao: BackupRecordDao,
-        sessionPrefs: SessionPreferences
-    ) : this(
-        db = runCatching {
-            FirebaseFirestore.getInstance(
-                context.applicationContext.getString(R.string.firestore_database_id)
-            )
-        }.getOrNull(),
-        transactionDao = transactionDao,
-        workflowDao = workflowDao,
-        contactDao = contactDao,
-        limitDao = limitDao,
-        auditLogDao = auditLogDao,
-        backupRecordDao = backupRecordDao,
-        sessionPrefs = sessionPrefs
-    )
 
     data class PendingSyncCounts(
         val pendingTransactions: Int,

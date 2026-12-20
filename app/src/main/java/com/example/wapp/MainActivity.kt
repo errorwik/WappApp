@@ -112,14 +112,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         app = application as WappApplication
-        lifecycleScope.launch {
-            app.ensureInitialized()
-            if (runCatching { app.container.authRepository.currentUser() }.getOrNull() != null) {
-                launch(Dispatchers.IO) {
-                    runCatching { app.container.businessRepository.loadActiveSession() }
-                }
-            }
-        }
+        app.triggerBackgroundSync()
 
         val baseHeaderTop = binding.homeHeaderContainer.paddingTop
         val baseScrollBottom = binding.mainScroll.paddingBottom
