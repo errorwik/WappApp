@@ -46,6 +46,19 @@ class HelpGuideActivity : AppCompatActivity() {
             app.container.appLockManager.suppressNextBackgroundLock()
             startActivity(intent)
         }
+
+        binding.supportCard.supportEmailBtn.setOnClickListener {
+            SupportReachoutHelper.emailSupport(this, app.container.appLockManager)
+        }
+        binding.supportCard.supportCallBtn.setOnClickListener {
+            SupportReachoutHelper.callSupport(this, app.container.appLockManager)
+        }
+        binding.supportCard.supportCopyEmailBtn.setOnClickListener {
+            SupportReachoutHelper.copyEmail(this)
+        }
+        binding.supportCard.supportCopyPhoneBtn.setOnClickListener {
+            SupportReachoutHelper.copyPhone(this)
+        }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {

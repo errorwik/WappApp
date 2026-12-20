@@ -51,15 +51,17 @@ object ToolbarMenuHelper {
             val isDestructive = item.itemId in DESTRUCTIVE_IDS
             val isPinnedAction = item.itemId == R.id.action_messages || item.itemId == R.id.action_history
 
-            item.icon?.let { raw ->
-                val wrapped = DrawableCompat.wrap(raw.mutate())
-                val tint = when {
-                    isDestructive -> dangerColor
-                    isPinnedAction -> toolbarIconColor
-                    else -> defaultIconColor
+            if (item.actionView == null) {
+                item.icon?.let { raw ->
+                    val wrapped = DrawableCompat.wrap(raw.mutate())
+                    val tint = when {
+                        isDestructive -> dangerColor
+                        isPinnedAction -> toolbarIconColor
+                        else -> defaultIconColor
+                    }
+                    DrawableCompat.setTint(wrapped, tint)
+                    item.icon = wrapped
                 }
-                DrawableCompat.setTint(wrapped, tint)
-                item.icon = wrapped
             }
 
             if (isDestructive) {

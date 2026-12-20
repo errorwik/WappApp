@@ -164,6 +164,14 @@ class ChatActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            app.container.messageRepository.flushPendingMessages()
+        }
+    }
+
     override fun onStop() {
         app.container.messageRepository.stopMessageListener()
         super.onStop()

@@ -505,9 +505,26 @@
     <string name="content_desc_more_options">More options</string>
     <string name="home_brand_tagline">MoMo Agent Console</string>
     <string name="home_workspace_local">Local Mode</string>
-    <string name="home_messages_badge_count">%1$d</string>
     <string name="home_pin_safe_badge">PIN-safe</string>
     <string name="content_desc_brand_mark">Wapp brand emblem</string>
     <string name="content_desc_section_transfer">Transfer details</string>
     <string name="content_desc_section_actions">Quick actions</string>
+    <string name="content_desc_messages_count">Open messages, %1$d unread</string>
+
+    <!-- Customer Service Support -->
+    <string name="support_heading">Customer Service &amp; Support</string>
+    <string name="support_subtitle">Need help with setup, custom USSD flows, or an issue? Reach out to Wapp support anytime.</string>
+    <string name="support_email_label">Email</string>
+    <string name="support_email_value">ibrahimkosewasiu@gmail.com</string>
+    <string name="support_phone_label">Phone</string>
+    <string name="support_phone_value">+233542775342</string>
+    <string name="support_email_subject">Wapp Support Request</string>
+    <string name="btn_email_support">Email Us</string>
+    <string name="btn_call_support">Call Us</string>
+    <string name="support_email_copied">Support email copied</string>
+    <string name="support_phone_copied">Support phone number copied</string>
+    <string name="support_no_email_app">No email app found. Copied %1$s</string>
+    <string name="support_no_dialer_app">No phone app found. Copied %1$s</string>
+    <string name="content_desc_copy_support_email">Copy support email</string>
+    <string name="content_desc_copy_support_phone">Copy support phone number</string>
 </resources>

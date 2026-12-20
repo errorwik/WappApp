@@ -6,7 +6,8 @@
         android:icon="@drawable/ic_chat"
         android:orderInCategory="1"
         android:title="@string/menu_messages"
-        app:showAsAction="ifRoom" />
+        app:actionLayout="@layout/action_messages_badge"
+        app:showAsAction="always" />
     <item
         android:id="@+id/action_history"
         android:icon="@drawable/ic_history"

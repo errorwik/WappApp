@@ -141,6 +141,14 @@ class MessagesActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        lifecycleScope.launch {
+            app.ensureInitialized()
+            app.container.messageRepository.flushPendingMessages()
+        }
+    }
+
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
         app.container.appLockManager.recordUserInteraction()
         return super.dispatchTouchEvent(ev)

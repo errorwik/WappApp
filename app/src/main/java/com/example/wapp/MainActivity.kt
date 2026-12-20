@@ -25,6 +25,7 @@ import android.view.ViewGroup
 import android.view.accessibility.AccessibilityManager
 import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -409,19 +410,19 @@ class MainActivity : AppCompatActivity() {
                 ) { unread, pending -> unread + pending }
                     .collect { total ->
                         val item = binding.topAppBar.menu.findItem(R.id.action_messages)
-                        item?.title = if (total > 0) {
-                            "${getString(R.string.menu_messages)} ($total)"
-                        } else {
-                            getString(R.string.menu_messages)
-                        }
+                        item?.title = getString(R.string.menu_messages)
+                        val actionView = item?.actionView
+                        val badge = actionView?.findViewById<TextView>(R.id.messages_action_badge)
                         if (total > 0) {
-                            binding.headerMessagesBadge.text = getString(R.string.home_messages_badge_count, total)
-                            binding.headerMessagesBadge.visibility = View.VISIBLE
-                            binding.headerPinSafeBadge.visibility = View.GONE
+                            badge?.text = if (total > 99) "99+" else total.toString()
+                            badge?.visibility = View.VISIBLE
+                            actionView?.contentDescription =
+                                getString(R.string.content_desc_messages_count, total)
                         } else {
-                            binding.headerMessagesBadge.visibility = View.GONE
-                            binding.headerPinSafeBadge.visibility = View.VISIBLE
+                            badge?.visibility = View.GONE
+                            actionView?.contentDescription = getString(R.string.content_desc_messages)
                         }
+                        binding.headerPinSafeBadge.visibility = View.VISIBLE
                     }
             }
         }
@@ -670,7 +671,7 @@ class MainActivity : AppCompatActivity() {
         binding.headerWorkspacePill.setOnClickListener {
             startActivity(Intent(this, ProfileActivity::class.java))
         }
-        binding.headerMessagesBadge.setOnClickListener {
+        binding.topAppBar.menu.findItem(R.id.action_messages)?.actionView?.setOnClickListener {
             startActivity(Intent(this, MessagesActivity::class.java))
         }
         binding.topAppBar.setOnMenuItemClickListener { menuItem ->

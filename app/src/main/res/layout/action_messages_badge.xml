@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/messages_action_container"
+    android:layout_width="@dimen/wapp_min_touch_target"
+    android:layout_height="@dimen/wapp_min_touch_target"
+    android:background="?attr/actionBarItemBackground"
+    android:clickable="true"
+    android:contentDescription="@string/content_desc_messages"
+    android:focusable="true">
+
+    <ImageView
+        android:id="@+id/messages_action_icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center"
+        android:contentDescription="@null"
+        android:src="@drawable/ic_chat"
+        app:tint="@color/wapp_text_primary" />
+
+    <TextView
+        android:id="@+id/messages_action_badge"
+        android:layout_width="wrap_content"
+        android:layout_height="18dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="5dp"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/bg_unread_badge"
+        android:fontFamily="@font/plus_jakarta_sans"
+        android:gravity="center"
+        android:includeFontPadding="false"
+        android:minWidth="18dp"
+        android:paddingHorizontal="4dp"
+        android:textColor="@color/white"
+        android:textSize="10sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</FrameLayout>

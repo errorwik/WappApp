@@ -68,8 +68,20 @@ class CustomUssdActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         })
 
+        refreshSimLabels()
         observeSavedWorkflows()
         observeDefaultWorkflows()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshSimLabels()
+    }
+
+    private fun refreshSimLabels() {
+        val sims = SimSlotHelper.getAvailableSims(this)
+        sims.getOrNull(0)?.let { binding.sim0Radio.text = it.radioLabel }
+        sims.getOrNull(1)?.let { binding.sim1Radio.text = it.radioLabel }
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
@@ -316,7 +328,11 @@ class CustomUssdActivity : AppCompatActivity() {
         binding.nameEdit.setText(name)
         binding.ussdCodeEdit.setText(ussdCode)
         binding.stepsEdit.setText(stepsString)
-        binding.simEdit.setText(simSlot.toString())
+        if (simSlot == 1) {
+            binding.sim1Radio.isChecked = true
+        } else {
+            binding.sim0Radio.isChecked = true
+        }
         binding.stepByStepCheck.isChecked = isStepByStep
         editingId = id
         binding.saveButton.setText(R.string.btn_update_ussd)
@@ -335,7 +351,7 @@ class CustomUssdActivity : AppCompatActivity() {
         val name = binding.nameEdit.text?.toString()?.trim().orEmpty()
         val ussdCode = binding.ussdCodeEdit.text?.toString()?.trim().orEmpty().ifEmpty { "*171#" }
         val stepsString = binding.stepsEdit.text?.toString()?.trim().orEmpty()
-        val sim = (binding.simEdit.text?.toString()?.toIntOrNull() ?: 0).coerceIn(0, 1)
+        val sim = if (binding.sim1Radio.isChecked) 1 else 0
         val isStepByStep = binding.stepByStepCheck.isChecked
 
         if (name.isEmpty()) {
@@ -400,7 +416,7 @@ class CustomUssdActivity : AppCompatActivity() {
         binding.nameEdit.text?.clear()
         binding.ussdCodeEdit.setText(R.string.hint_ussd_code)
         binding.stepsEdit.text?.clear()
-        binding.simEdit.text?.clear()
+        binding.sim0Radio.isChecked = true
         binding.stepByStepCheck.isChecked = false
         binding.nameInputLayout.error = null
         binding.ussdCodeInputLayout.error = null

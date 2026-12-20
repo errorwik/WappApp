@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/card_large_surface_bg"
+    android:elevation="1dp"
+    android:orientation="vertical"
+    android:padding="@dimen/wapp_spacing_md">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <FrameLayout
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/bg_icon_badge_blue">
+
+            <ImageView
+                android:layout_width="17dp"
+                android:layout_height="17dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_help_outline"
+                app:tint="@color/wapp_blue_accent" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/support_heading"
+            android:textAppearance="@style/TextAppearance.Wapp.SectionHeading" />
+    </LinearLayout>
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:lineSpacingExtra="2dp"
+        android:text="@string/support_subtitle"
+        android:textColor="@color/wapp_text_secondary"
+        android:textSize="13sp" />
+
+    <!-- Email Contact Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_sm"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_email"
+            app:tint="@color/wapp_blue_accent" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/support_email_label"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/support_email_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/support_email_value"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/support_copy_email_btn"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="@dimen/wapp_min_touch_target"
+            android:layout_height="@dimen/wapp_min_touch_target"
+            android:contentDescription="@string/content_desc_copy_support_email"
+            app:icon="@drawable/ic_copy"
+            app:iconTint="@color/wapp_text_secondary" />
+    </LinearLayout>
+
+    <!-- Phone Contact Row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_phone_support"
+            app:tint="@color/wapp_amber_dark" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/support_phone_label"
+                android:textColor="@color/wapp_text_secondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/support_phone_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/support_phone_value"
+                android:textColor="@color/wapp_text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/support_copy_phone_btn"
+            style="@style/Widget.Material3.Button.IconButton"
+            android:layout_width="@dimen/wapp_min_touch_target"
+            android:layout_height="@dimen/wapp_min_touch_target"
+            android:contentDescription="@string/content_desc_copy_support_phone"
+            app:icon="@drawable/ic_copy"
+            app:iconTint="@color/wapp_text_secondary" />
+    </LinearLayout>
+
+    <!-- Primary Reachout Buttons -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/wapp_spacing_sm"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/support_email_btn"
+            style="@style/Widget.Wapp.Button.Outlined"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/wapp_spacing_xs"
+            android:layout_weight="1"
+            android:minHeight="@dimen/wapp_min_touch_target"
+            android:text="@string/btn_email_support"
+            android:textSize="13sp"
+            app:icon="@drawable/ic_email"
+            app:iconGravity="textStart" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/support_call_btn"
+            style="@style/Widget.Wapp.Button.Primary"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/wapp_spacing_xs"
+            android:layout_weight="1"
+            android:minHeight="@dimen/wapp_min_touch_target"
+            android:text="@string/btn_call_support"
+            android:textSize="13sp"
+            app:icon="@drawable/ic_phone_support"
+            app:iconGravity="textStart" />
+    </LinearLayout>
+</LinearLayout>

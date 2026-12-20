@@ -1,6 +1,9 @@
 package com.example.wapp.data.remote
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.util.Log
 import com.example.wapp.InputValidator
 import com.example.wapp.TransactionRecord
@@ -31,6 +34,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 import java.security.MessageDigest
 import java.util.Locale
@@ -60,6 +65,10 @@ class MessageRepository(
     private var lastRequestSentAtMs: Long = 0L
     private var hasSeenInitialRequestsSnapshot = false
     private val notifiedMessageIds = LinkedHashSet<String>()
+    private val flushMutex = Mutex()
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile
+    private var wasNetworkConnected: Boolean = true
 
     private val _syncError = MutableStateFlow<String?>(null)
     val syncError: StateFlow<String?> = _syncError.asStateFlow()
@@ -698,17 +707,22 @@ class MessageRepository(
             updatedAt = nowMs
         )
 
-        // Push to Firestore if signed in and online
+        // Push to Firestore immediately only when signed in and online; otherwise keep WAITING
+        // and flush automatically when connectivity returns.
         val signedInUid = currentUid()
         if (db != null && signedInUid != null && resolvedConvId != SELF_LOCAL_ID) {
-            val pushRes = pushMessageToFirestore(conv, message, signedInUid)
-            if (pushRes.isSuccess) {
-                val synced = message.copy(
-                    syncState = MessageSyncStates.SYNCED,
-                    updatedAtMillis = System.currentTimeMillis()
-                )
-                messageDao.updateMessageSyncState(synced.id, synced.syncState, synced.updatedAtMillis)
-                return Result.success(synced)
+            if (isNetworkConnected()) {
+                val pushRes = pushMessageToFirestore(conv, message, signedInUid)
+                if (pushRes.isSuccess) {
+                    val synced = message.copy(
+                        syncState = MessageSyncStates.SYNCED,
+                        updatedAtMillis = System.currentTimeMillis()
+                    )
+                    messageDao.updateMessageSyncState(synced.id, synced.syncState, synced.updatedAtMillis)
+                    return Result.success(synced)
+                }
+            } else {
+                ensureNetworkCallbackRegistered()
             }
         }
         return Result.success(message)
@@ -758,10 +772,12 @@ class MessageRepository(
             }
 
             val preview = buildPreviewText(message.body, message.messageType).take(200)
-            val convSnap = runCatching { convRef.get().await() }.getOrNull()
+            // Fail cleanly if reading the conversation doc throws (e.g. offline), so we never
+            // mistakenly call batch.set() with a new createdAt on an already-existing conversation.
+            val convSnap = convRef.get().await()
             val batch = firestore.batch()
             batch.set(msgRef, msgPayload)
-            if (convSnap != null && convSnap.exists()) {
+            if (convSnap.exists()) {
                 val existingCount = convSnap.getLong("messageCount") ?: 0L
                 batch.update(
                     convRef,
@@ -799,23 +815,95 @@ class MessageRepository(
         }
     }
 
+    private fun isNetworkConnected(): Boolean {
+        return runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching true
+            val network = cm.activeNetwork ?: return@runCatching false
+            val caps = cm.getNetworkCapabilities(network) ?: return@runCatching false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }.getOrDefault(true)
+    }
+
+    private fun ensureNetworkCallbackRegistered() {
+        if (db == null) return
+        synchronized(listenerLock) {
+            if (networkCallback != null) return
+            val cm = runCatching {
+                appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            }.getOrNull() ?: return
+            wasNetworkConnected = isNetworkConnected()
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    wasNetworkConnected = true
+                    repoScope.launch {
+                        flushPendingMessages()
+                    }
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    if (hasInternet && !wasNetworkConnected) {
+                        wasNetworkConnected = true
+                        repoScope.launch {
+                            flushPendingMessages()
+                        }
+                    } else if (!hasInternet) {
+                        wasNetworkConnected = false
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    wasNetworkConnected = isNetworkConnected()
+                }
+            }
+            val registered = runCatching {
+                cm.registerDefaultNetworkCallback(callback)
+                true
+            }.getOrDefault(false)
+            if (registered) {
+                networkCallback = callback
+            }
+        }
+    }
+
+    private fun unregisterNetworkCallbackLocked() {
+        val cb = networkCallback ?: return
+        networkCallback = null
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            cm?.unregisterNetworkCallback(cb)
+        }
+    }
+
     suspend fun flushPendingMessages() {
         val uid = currentUid() ?: return
         if (db == null) return
-        val pending = messageDao.getPendingMessages(limit = 30)
-        for (msg in pending) {
-            if (msg.conversationId == SELF_LOCAL_ID) continue
-            val conv = messageDao.getConversationById(msg.conversationId) ?: continue
-            if (conv.kind == MessageKinds.DIRECT && conv.status == ConversationStatuses.BLOCKED) {
-                continue
-            }
-            val pushRes = pushMessageToFirestore(conv, msg, uid)
-            if (pushRes.isSuccess) {
-                messageDao.updateMessageSyncState(
-                    msg.id,
-                    MessageSyncStates.SYNCED,
-                    System.currentTimeMillis()
-                )
+        ensureNetworkCallbackRegistered()
+        if (!isNetworkConnected()) return
+        flushMutex.withLock {
+            if (!isNetworkConnected()) return
+            val pending = messageDao.getPendingMessages(limit = 50)
+            for (msg in pending) {
+                if (!isNetworkConnected()) break
+                if (msg.conversationId == SELF_LOCAL_ID) continue
+                val conv = messageDao.getConversationById(msg.conversationId) ?: continue
+                if (conv.kind == MessageKinds.DIRECT && conv.status == ConversationStatuses.BLOCKED) {
+                    continue
+                }
+                val pushRes = pushMessageToFirestore(conv, msg, uid)
+                if (pushRes.isSuccess) {
+                    messageDao.updateMessageSyncState(
+                        msg.id,
+                        MessageSyncStates.SYNCED,
+                        System.currentTimeMillis()
+                    )
+                } else if (!isNetworkConnected()) {
+                    break
+                }
             }
         }
     }
@@ -912,6 +1000,7 @@ class MessageRepository(
     fun startInboxListeners() {
         val uid = currentUid() ?: return
         val firestore = db ?: return
+        ensureNetworkCallbackRegistered()
         synchronized(listenerLock) {
             if (listeningUid == uid && requestsListener != null && conversationsListener != null) {
                 return
@@ -1146,6 +1235,7 @@ class MessageRepository(
     fun stopListeners() {
         synchronized(listenerLock) {
             stopInboxListenersLocked()
+            unregisterNetworkCallbackLocked()
             activeThreadListener?.remove()
             activeThreadListener = null
             listeningConvId = null

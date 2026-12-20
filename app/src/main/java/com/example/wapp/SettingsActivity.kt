@@ -50,6 +50,18 @@ class SettingsActivity : AppCompatActivity() {
         binding.helpGuideButton.setOnClickListener {
             startActivity(Intent(this, HelpGuideActivity::class.java))
         }
+        binding.supportCard.supportEmailBtn.setOnClickListener {
+            SupportReachoutHelper.emailSupport(this, app.container.appLockManager)
+        }
+        binding.supportCard.supportCallBtn.setOnClickListener {
+            SupportReachoutHelper.callSupport(this, app.container.appLockManager)
+        }
+        binding.supportCard.supportCopyEmailBtn.setOnClickListener {
+            SupportReachoutHelper.copyEmail(this)
+        }
+        binding.supportCard.supportCopyPhoneBtn.setOnClickListener {
+            SupportReachoutHelper.copyPhone(this)
+        }
     }
 
     override fun onResume() {

@@ -179,23 +179,59 @@
                         android:textSize="12sp" />
                 </LinearLayout>
 
-                <com.google.android.material.textfield.TextInputLayout
-                    android:id="@+id/sim_input_layout"
-                    style="@style/Widget.Wapp.TextInputLayout"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/wapp_spacing_sm"
-                    android:hint="@string/label_sim_input">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/sim_edit"
-                        android:layout_width="match_parent"
+                    <ImageView
+                        android:layout_width="16dp"
+                        android:layout_height="16dp"
+                        android:layout_marginEnd="6dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_sim_card"
+                        app:tint="@color/wapp_text_secondary" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:inputType="number"
-                        android:maxLines="1"
+                        android:text="@string/label_sim_slot"
+                        android:textColor="@color/wapp_text_secondary"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <RadioGroup
+                    android:id="@+id/sim_radio_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/sim_0_radio"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:checked="true"
+                        android:minHeight="@dimen/wapp_min_touch_target"
+                        android:text="@string/sim_slot_1"
                         android:textColor="@color/wapp_text_primary"
-                        android:textSize="16sp" />
-                </com.google.android.material.textfield.TextInputLayout>
+                        app:buttonTint="@color/wapp_amber_dark" />
+
+                    <com.google.android.material.radiobutton.MaterialRadioButton
+                        android:id="@+id/sim_1_radio"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/wapp_spacing_sm"
+                        android:layout_weight="1"
+                        android:minHeight="@dimen/wapp_min_touch_target"
+                        android:text="@string/sim_slot_2"
+                        android:textColor="@color/wapp_text_primary"
+                        app:buttonTint="@color/wapp_amber_dark" />
+                </RadioGroup>
 
                 <com.google.android.material.checkbox.MaterialCheckBox
                     android:id="@+id/step_by_step_check"

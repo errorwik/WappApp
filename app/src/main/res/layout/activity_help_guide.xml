@@ -178,6 +178,14 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
+            <include
+                android:id="@+id/supportCard"
+                layout="@layout/include_support_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="@dimen/wapp_spacing_md" />
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>
