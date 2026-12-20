@@ -290,6 +290,18 @@ class Phase3SecurityAndAuthTest {
     }
 
     @Test
+    fun `firebase app auth and firestore initialize cleanly on startup`() {
+        val apps = com.google.firebase.FirebaseApp.getApps(app)
+        assertTrue("Expected FirebaseApp to be initialized, got $apps", apps.isNotEmpty())
+        assertTrue("Expected AppContainer.isFirebaseAvailable() to be true", app.container.isFirebaseAvailable())
+        val authErr = runCatching { com.google.firebase.auth.FirebaseAuth.getInstance() }.exceptionOrNull()
+        assertNull("FirebaseAuth.getInstance() threw: $authErr", authErr)
+        assertNotNull("Expected AppContainer.firestore to be non-null", app.container.firestore)
+        val authField = app.container.authRepository.javaClass.getDeclaredField("auth").apply { isAccessible = true }
+        assertNotNull("Expected AuthRepository.auth to be non-null", authField.get(app.container.authRepository))
+    }
+
+    @Test
     fun `app lock locks immediately on cold restart and when closing and reopening app`() {
         val storage = InMemoryLockStorage()
         var ussdActive = false

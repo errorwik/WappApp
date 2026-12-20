@@ -19,11 +19,9 @@ import com.example.wapp.data.repository.TransactionRepository
 import com.example.wapp.data.repository.WorkflowRepository
 import com.example.wapp.security.AppLockManager
 import com.example.wapp.security.SecureLockStorage
-import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -66,32 +64,131 @@ class AppContainer(context: Context) {
         )
     }
 
-    fun isFirebaseAvailable(): Boolean = FirebaseApp.getApps(appContext).isNotEmpty()
+    @Volatile
+    private var lastFirebaseInitError: String? = null
 
-    val firestore: FirebaseFirestore? by lazy {
-        if (!isFirebaseAvailable()) {
-            null
-        } else {
-            runCatching {
-                FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+    fun firebaseInitError(): String? = lastFirebaseInitError
+
+    fun ensureFirebaseApp(): FirebaseApp? {
+        FirebaseApp.getApps(appContext).firstOrNull()?.let {
+            lastFirebaseInitError = null
+            return it
+        }
+        val fromResources = runCatching { FirebaseApp.initializeApp(appContext) }
+            .onFailure { Log.w("AppContainer", "FirebaseApp.initializeApp(context) failed", it) }
+            .getOrNull()
+        if (fromResources != null) {
+            lastFirebaseInitError = null
+            return fromResources
+        }
+        FirebaseApp.getApps(appContext).firstOrNull()?.let {
+            lastFirebaseInitError = null
+            return it
+        }
+
+        val options = buildFirebaseOptionsFromResources(appContext)
+            ?: buildFirebaseOptionsFromBuildConfig()
+        if (options == null) {
+            lastFirebaseInitError =
+                "Firebase is not initialized. Place google-services.json inside app/ and rebuild."
+            Log.e("AppContainer", lastFirebaseInitError!!)
+            return null
+        }
+        return runCatching {
+            FirebaseApp.initializeApp(appContext, options)
+        }.onSuccess {
+            lastFirebaseInitError = null
+        }.onFailure { err ->
+            lastFirebaseInitError = "Firebase initialization failed: ${err.localizedMessage ?: err.javaClass.simpleName}"
+            Log.e("AppContainer", lastFirebaseInitError!!, err)
+        }.getOrNull()
+    }
+
+    private fun buildFirebaseOptionsFromResources(context: Context): FirebaseOptions? {
+        fun resString(name: String): String? {
+            val id = context.resources.getIdentifier(name, "string", context.packageName)
+            if (id == 0) return null
+            return runCatching { context.getString(id).trim() }.getOrNull()?.takeIf { it.isNotBlank() }
+        }
+        val appId = resString("google_app_id") ?: return null
+        val apiKey = resString("google_api_key") ?: return null
+        val projectId = resString("project_id") ?: return null
+        val builder = FirebaseOptions.Builder()
+            .setApplicationId(appId)
+            .setApiKey(apiKey)
+            .setProjectId(projectId)
+        resString("gcm_defaultSenderId")?.let { builder.setGcmSenderId(it) }
+        resString("google_storage_bucket")?.let { builder.setStorageBucket(it) }
+        return builder.build()
+    }
+
+    private fun buildFirebaseOptionsFromBuildConfig(): FirebaseOptions? {
+        val appId = BuildConfig.FIREBASE_APP_ID.trim()
+        val apiKey = BuildConfig.FIREBASE_API_KEY.trim()
+        val projectId = BuildConfig.FIREBASE_PROJECT_ID.trim()
+        if (appId.isBlank() || apiKey.isBlank() || projectId.isBlank()) return null
+        val builder = FirebaseOptions.Builder()
+            .setApplicationId(appId)
+            .setApiKey(apiKey)
+            .setProjectId(projectId)
+        BuildConfig.FIREBASE_GCM_SENDER_ID.trim().takeIf { it.isNotBlank() }?.let {
+            builder.setGcmSenderId(it)
+        }
+        BuildConfig.FIREBASE_STORAGE_BUCKET.trim().takeIf { it.isNotBlank() }?.let {
+            builder.setStorageBucket(it)
+        }
+        return builder.build()
+    }
+
+    fun isFirebaseAvailable(): Boolean = ensureFirebaseApp() != null
+
+    val firestore: FirebaseFirestore?
+        get() {
+            cachedFirestore?.let { return it }
+            val firebaseApp = ensureFirebaseApp() ?: return null
+            val resolved = runCatching {
+                FirebaseFirestore.getInstance(firebaseApp, appContext.getString(R.string.firestore_database_id))
             }.getOrElse { err ->
                 Log.w("AppContainer", "Named Firestore unavailable, trying default", err)
-                runCatching { FirebaseFirestore.getInstance() }.getOrNull()
+                runCatching { FirebaseFirestore.getInstance(firebaseApp) }
+                    .onFailure { Log.e("AppContainer", "Default Firestore init failed", it) }
+                    .getOrNull()
             }
+            if (resolved != null) {
+                cachedFirestore = resolved
+            }
+            return resolved
         }
-    }
 
-    private val firebaseAuth: FirebaseAuth? by lazy {
-        if (!isFirebaseAvailable()) null
-        else runCatching { Firebase.auth }.getOrNull()
-    }
+    @Volatile
+    private var cachedFirestore: FirebaseFirestore? = null
+
+    @Volatile
+    private var cachedAuth: FirebaseAuth? = null
+
+    private val firebaseAuth: FirebaseAuth?
+        get() {
+            cachedAuth?.let { return it }
+            val firebaseApp = ensureFirebaseApp() ?: return null
+            val resolved = runCatching {
+                FirebaseAuth.getInstance(firebaseApp)
+            }.onFailure { err ->
+                lastFirebaseInitError = "Firebase Auth initialization failed: ${err.localizedMessage ?: err.javaClass.simpleName}"
+                Log.e("AppContainer", lastFirebaseInitError!!, err)
+            }.getOrNull()
+            if (resolved != null) {
+                cachedAuth = resolved
+            }
+            return resolved
+        }
 
     val authRepository: AuthRepository by lazy {
         AuthRepository(
             db = firestore,
             userDao = database.userDao(),
             sessionPrefs = sessionPrefs,
-            auth = firebaseAuth
+            auth = firebaseAuth,
+            initErrorProvider = { lastFirebaseInitError }
         )
     }
 
@@ -172,35 +269,11 @@ class WappApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        ensureFirebaseInitialized()
         container = AppContainer(this)
+        container.ensureFirebaseApp()
         registerActivityLifecycleCallbacks(container.appLockManager)
         appScope.launch {
             ensureInitialized()
-        }
-    }
-
-    private fun ensureFirebaseInitialized() {
-        if (FirebaseApp.getApps(this).isNotEmpty()) return
-        val fromResources = runCatching { FirebaseApp.initializeApp(this) }.getOrNull()
-        if (fromResources != null || FirebaseApp.getApps(this).isNotEmpty()) return
-
-        val appId = BuildConfig.FIREBASE_APP_ID.trim()
-        val apiKey = BuildConfig.FIREBASE_API_KEY.trim()
-        val projectId = BuildConfig.FIREBASE_PROJECT_ID.trim()
-        if (appId.isNotBlank() && apiKey.isNotBlank() && projectId.isNotBlank()) {
-            val builder = FirebaseOptions.Builder()
-                .setApplicationId(appId)
-                .setApiKey(apiKey)
-                .setProjectId(projectId)
-            BuildConfig.FIREBASE_GCM_SENDER_ID.trim().takeIf { it.isNotBlank() }?.let {
-                builder.setGcmSenderId(it)
-            }
-            BuildConfig.FIREBASE_STORAGE_BUCKET.trim().takeIf { it.isNotBlank() }?.let {
-                builder.setStorageBucket(it)
-            }
-            runCatching { FirebaseApp.initializeApp(this, builder.build()) }
-                .onFailure { Log.w("WappApplication", "Fallback FirebaseApp init failed", it) }
         }
     }
 

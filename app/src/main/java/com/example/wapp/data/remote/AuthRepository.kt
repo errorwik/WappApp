@@ -47,7 +47,8 @@ class AuthRepository(
     private val db: FirebaseFirestore?,
     private val userDao: UserDao,
     private val sessionPrefs: SessionPreferences,
-    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull()
+    private val auth: FirebaseAuth? = runCatching { Firebase.auth }.getOrNull(),
+    private val initErrorProvider: (() -> String?)? = null
 ) {
     constructor(
         context: Context,
@@ -128,11 +129,13 @@ class AuthRepository(
     suspend fun signInWithGoogle(context: Context): AuthOutcome {
         val firebaseAuth = auth
             ?: return AuthOutcome.Error(
-                "Firebase is not initialized. Place google-services.json inside app/ and rebuild."
+                initErrorProvider?.invoke()
+                    ?: "Firebase is not initialized. Place google-services.json inside app/ and rebuild."
             )
         if (db == null) {
             return AuthOutcome.Error(
-                "Firestore is unavailable. Place google-services.json inside app/ and rebuild."
+                initErrorProvider?.invoke()
+                    ?: "Firestore is unavailable. Place google-services.json inside app/ and rebuild."
             )
         }
         val activity = context.findActivity()

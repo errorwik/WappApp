@@ -20,7 +20,12 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    val gsFile = listOf(file("google-services.json"), file("${rootDir}/google-services.json"))
+    val appGsFile = file("google-services.json")
+    val rootGsFile = file("${rootDir}/google-services.json")
+    if (!appGsFile.exists() && rootGsFile.exists()) {
+      rootGsFile.copyTo(appGsFile, overwrite = false)
+    }
+    val gsFile = listOf(appGsFile, rootGsFile)
       .firstOrNull { it.exists() }
     val gsText = gsFile?.readText().orEmpty()
     val extractedClientId =
